@@ -1,0 +1,146 @@
+#!/bin/bash
+# Puts the panel program on the touch screen that is plugged in. It finds out by itself whether it is the 4" or a
+# 2.8"/2.4" board (those two share a USB chip: add --2.4 for the 2.4").
+#
+#   bash flash.sh            the ready-made program from prebuilt/ (about a minute)
+#   bash flash.sh --2.8      only the 2.8" panel, when both are plugged in (--4 for the 4")
+#   bash flash.sh --2.4      the 2.4" panel (ESP32-2432S024R)
+#   bash flash.sh --build    build it from firmware/ first (after changing the code; needs PlatformIO)
+#   bash flash.sh --wipe     also erase everything else on the board first (saved buttons, old Wi-Fi passwords)
+#   bash flash.sh --keep     only the program: the panel keeps its buttons, Wi-Fi and settings (it must already run
+#                            this panel program). Without it, the panel starts fresh.
+#
+# Button names, colors and messages do NOT need this: edit the helper's config.json instead.
+set -euo pipefail
+cd "$(dirname "$0")"
+BUILD="" WIPE="" KEEP="" VARIANT="" ONLY="inch panel" SMALL=""
+for a in "$@"; do
+  case "$a" in
+    --2.8) ONLY="2.8-inch panel" ;;
+    --2.4) ONLY="2.8-inch panel" SMALL=1 ;;  # the 2.4" has the same USB chip as the 2.8"
+    --4) ONLY="4-inch panel" ;;
+    --build) BUILD=1 ;;
+    --wipe) WIPE=1 ;;
+    --keep) KEEP=1 ;;
+    --ili9341) VARIANT=-ili9341 ;;  # a 2.8" from a batch with the other display chip (garbled picture)
+    --wifi) VARIANT=-wifi BUILD=1 ;;
+    *) sed -n '2,13p' "$0"; exit 1 ;;
+  esac
+done
+LABEL=com.lightkeypanel.helper
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+
+PYTHON="$(bash helper/find-python.sh)"
+FOUND="$("$PYTHON" helper/helper.py --ports | grep -F "$ONLY" || true)"
+COUNT="$(printf '%s' "$FOUND" | grep -c . || true)"
+if [ "$COUNT" -eq 0 ]; then
+  echo "No panel found. Plug it in with a USB-A to USB-C cable that carries data (not a charge-only one)."
+  exit 1
+elif [ "$COUNT" -gt 1 ]; then
+  echo "More than one possible panel is plugged in. Add --2.8 or --4, or leave only the one you want to flash:"
+  echo "$FOUND"
+  exit 1
+fi
+PORT="${FOUND%% *}"
+case "$FOUND" in
+  *CH340*) BOARD=cyd28 CHIP=esp32 BAUD=115200; [ -z "$SMALL" ] || BOARD=cyd24 ;;
+  *) BOARD=es3c40p CHIP=esp32s3 BAUD=921600 ;;
+esac
+# A board already running a panel program says which board it is: trust that over the guess, so a 2.4" panel does not
+# get the 2.8" program (a dark screen) just because --2.4 was left off. Only when no board option was given; if the
+# port is busy or the board is silent, the guess stands.
+if [ "$BOARD" = cyd28 ] && [ -z "$VARIANT" ] && [ -z "$SMALL" ] && [ "$ONLY" = "inch panel" ]; then
+  SAID="$("$PYTHON" -I -c '
+import sys, time, glob
+sys.path[:0] = glob.glob(sys.argv[2] + "/*.whl")  # the helper'"'"'s own pyserial
+import serial
+s = serial.Serial(sys.argv[1], 115200, timeout=0.2)
+s.dtr = False; s.rts = False
+import re
+end, buf = time.time() + 3, b""
+# A whole HELLO line, not just its start: a reply cut after "HELLO:" would name no board (review 12).
+whole = re.compile(rb"HELLO:houselights-panel:[^\r\n]*[\r\n]")
+while time.time() < end and not whole.search(buf):
+    buf += s.read(512)
+found = whole.search(buf)
+if found:
+    fields = found.group().decode(errors="replace").strip().split(":")
+    print(fields[3] if len(fields) > 3 and fields[3] else "?")
+elif b"HELLO:" in buf:
+    print("?")
+' "$PORT" helper/vendor 2>/dev/null || true)"
+  case "$SAID" in
+    cyd24) BOARD=cyd24; echo "The panel says it is a 2.4-inch board." ;;
+    cyd28-ili9341) VARIANT=-ili9341; echo "The panel says it is a 2.8-inch board with the other display chip." ;;
+    "?") echo "The panel answered but did not say which board it is. Run this again with --2.4 or --2.8."; exit 1 ;;
+  esac
+fi
+NAME="$BOARD$VARIANT"
+echo "Panel: $NAME on $PORT"
+
+if [ -n "$BUILD" ]; then
+  PIO="$(command -v pio || true)"
+  [ -n "$PIO" ] || [ ! -x "$HOME/.platformio/penv/bin/pio" ] || PIO="$HOME/.platformio/penv/bin/pio"
+  if [ -z "$PIO" ]; then
+    V="$HOME/Library/Caches/LightkeyPanel/pio"
+    [ -x "$V/bin/pio" ] || { "$PYTHON" -m venv "$V" && "$V/bin/pip" install -q platformio; }
+    PIO="$V/bin/pio"
+  fi
+  "$PIO" run -d firmware -e "$NAME"
+  mkdir -p prebuilt
+  cp "firmware/.pio/build/$NAME/firmware.factory.bin" "prebuilt/$NAME.bin"
+  cp "firmware/.pio/build/$NAME/firmware.bin" "prebuilt/$NAME-update.bin"
+  cp "firmware/.pio/build/$NAME/partitions.bin" "prebuilt/$NAME-partitions.bin"
+fi
+[ -e "prebuilt/$NAME.bin" ] || { echo "prebuilt/$NAME.bin is missing; run: bash flash.sh --build"; exit 1; }
+
+ESPTOOL="$HOME/.platformio/penv/bin/esptool"
+if [ ! -x "$ESPTOOL" ]; then
+  ESPTOOL="$HOME/Library/Caches/LightkeyPanel/venv/bin/esptool"  # not in this folder: a memory card cannot hold it
+  if [ ! -x "$ESPTOOL" ]; then
+    echo "First time on this Mac: fetching the flashing tool (needs internet, under a minute)..."
+    "$PYTHON" -m venv "$HOME/Library/Caches/LightkeyPanel/venv"
+    "$HOME/Library/Caches/LightkeyPanel/venv/bin/pip" install -q esptool
+  fi
+fi
+
+restart_helper() { [ ! -e "$PLIST" ] || launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null || true; }
+if [ -e "$PLIST" ]; then  # the helper holds the USB port
+  trap restart_helper EXIT
+  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+  sleep 2
+fi
+
+# Lightkey's DMX service (olad) opens every USB serial port each 20 seconds to look for DMX interfaces, which breaks off a
+# flash. So: wait until it has let go, then keep everyone else out (TIOCEXCL) while esptool has the port open.
+flash_tool() {
+  "$(dirname "$ESPTOOL")/python" - "$@" <<'PY'
+import errno, fcntl, sys, termios, time
+import esptool, serial
+real_open = serial.Serial.open
+def open_alone(self):
+    for attempt in range(50):
+        try:
+            real_open(self)
+            break
+        except serial.SerialException as e:
+            if e.errno != errno.EBUSY or attempt == 49:
+                raise
+            time.sleep(0.2)
+    fcntl.ioctl(self.fileno(), termios.TIOCEXCL)
+serial.Serial.open = open_alone
+esptool.main(sys.argv[1:])
+PY
+}
+[ -z "$WIPE" ] || flash_tool --chip "$CHIP" --port "$PORT" --baud "$BAUD" erase-flash
+if [ -n "$KEEP" ] && [ -z "$WIPE" ]; then
+  # The program alone, and the note that says which half of the memory to start (an update over Wi-Fi may have
+  # moved it to the other half). The saved buttons and settings in between stay.
+  # The memory layout too (0x8000): the 2.8" changed to two program slots in version 18; the saved settings at
+  # 0x9000 sit in the same place in both layouts.
+  flash_tool --chip "$CHIP" --port "$PORT" --baud "$BAUD" write-flash 0x8000 "prebuilt/$NAME-partitions.bin" 0xe000 prebuilt/boot_app0.bin 0x10000 "prebuilt/$NAME-update.bin"
+else
+  flash_tool --chip "$CHIP" --port "$PORT" --baud "$BAUD" write-flash 0 "prebuilt/$NAME.bin"
+fi
+echo
+echo "Done. The buttons should be on the screen now."

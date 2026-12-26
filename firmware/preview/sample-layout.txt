@@ -1,0 +1,15 @@
+S	60	0	Lighting
+B	@blackout	Blackout	blackout	8F3038			
+B	@panic	Panic	stop	FF5148			
+B	blackout	Stage dark	blackout	E5383B	cue	/live/selected/cue/Stage_dark/activate	
+B	worship	Worship	music	3D8BFF	cue	/live/selected/cue/Worship/activate	
+B	walk_in	Walk-in	door	9B6BFF	cue	/live/selected/cue/Walk-in/activate	
+B	house_50	House up	bulb	FFB02E	cue	/live/selected/cue/House_up/activate	
+B	sermon	Sermon	church	1FB8A6	cue	/live/selected/cue/Sermon/activate	
+B	drama	Drama	theater	1FB8A6	cue	/live/selected/cue/Drama/activate	
+B	scripture	Scripture	book	FFB02E	cue	/live/selected/cue/Scripture/activate	
+B	video	Video	video	9B6BFF	cue	/live/selected/cue/Video/activate	
+B	special	Special music	piano	F0609E	cue	/live/selected/cue/Special_music/activate	
+B	kids	Kids' moment	people	FF7A3D	cue	/live/selected/cue/Kids'_moment/activate	
+B	choir	Choir	mic	35B86B	cue	/live/selected/cue/Choir/activate	
+B	full	Full stage	sun	E8ECF2	cue	/live/selected/cue/Full_stage/activate	

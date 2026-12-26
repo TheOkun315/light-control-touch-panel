@@ -1,0 +1,23 @@
+{
+  "lightkey_host": "127.0.0.1",
+  "lightkey_port": 21600,
+  "title": "Lighting",
+  "brightness": 60,
+  "upside_down": false,
+  "buttons": [
+    {
+      "id": "blackout",
+      "label": "Blackout",
+      "icon": "blackout",
+      "color": "#8F3038",
+      "send": ""
+    },
+    {
+      "id": "panic",
+      "label": "Panic",
+      "icon": "stop",
+      "color": "#FF5148",
+      "send": ""
+    }
+  ]
+}

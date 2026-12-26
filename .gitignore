@@ -1,0 +1,6 @@
+firmware/.pio/
+firmware/include/wifi_secrets.h
+firmware/include/default_layout.h
+firmware/preview/out/
+helper/state.json
+__pycache__/

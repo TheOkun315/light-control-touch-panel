@@ -1,0 +1,19 @@
+{
+  "lightkey_host": "127.0.0.1",
+  "lightkey_port": 21600,
+
+  "title": "Lighting",
+  "brightness": 60,
+  "upside_down": false,
+  "language": "en",
+
+  "buttons": [
+    { "id": "walk_in",   "label": "Walk-in",    "icon": "door",     "color": "teal",   "group": "look",  "send": "/live/selected/cue/Walk_in/activate" },
+    { "id": "worship",   "label": "Worship",    "icon": "music",    "color": "purple", "group": "look",  "send": "/live/selected/cue/Worship/activate" },
+    { "id": "sermon",    "label": "Sermon",     "icon": "mic",      "color": "blue",   "group": "look",  "send": "/live/selected/cue/Sermon/activate" },
+    { "id": "prayer",    "label": "Prayer",     "icon": "pray",     "color": "pink",   "group": "look",  "send": "/live/selected/cue/Prayer/activate" },
+    { "id": "house_full","label": "House Full", "icon": "bulb",     "color": "amber",  "group": "house", "send": "/live/selected/cue/House_Full/activate" },
+    { "id": "house_off", "label": "House Off",  "icon": "bulb_off", "color": "amber",  "group": "house", "send": "/live/selected/cue/House_Full/deactivate" },
+    { "id": "blackout",  "label": "Blackout",   "icon": "blackout", "color": "red",    "send": "/output/master 0", "send_off": "/output/master 1" }
+  ]
+}

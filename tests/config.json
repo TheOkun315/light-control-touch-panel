@@ -1,0 +1,20 @@
+{
+  "lightkey_host": "127.0.0.1",
+  "lightkey_port": 21600,
+
+  "title": "Lighting",
+  "brightness": 60,
+  "upside_down": false,
+
+  "buttons": [
+    { "id": "house_full", "label": "House Full", "icon": "bulb",     "color": "amber", "group": "house", "send": "/live/selected/cue/House_Full/activate" },
+    { "id": "house_50",   "label": "House 50%",  "icon": "half",     "color": "amber", "group": "house", "send": "/live/selected/cue/House_50/activate" },
+    { "id": "house_off",  "label": "House Off",  "icon": "bulb_off", "color": "amber", "group": "house", "send": ["/live/selected/cue/House_Full/deactivate", "/live/selected/cue/House_50/deactivate"] },
+    { "id": "blackout",   "label": "Blackout",   "icon": "blackout", "color": "red",   "send": "/output/master 0", "send_off": "/output/master 1" },
+
+    { "id": "walk_in",    "label": "Walk-in",    "icon": "door",     "color": "teal",  "group": "look",  "send": "/live/selected/cue/Walk-in/activate" },
+    { "id": "worship",    "label": "Worship",    "icon": "music",    "color": "purple", "group": "look", "send": "/live/selected/cue/Worship/activate" },
+    { "id": "sermon",     "label": "Sermon",     "icon": "mic",      "color": "blue",  "group": "look",  "send": "/live/selected/cue/Sermon/activate" },
+    { "id": "spare",      "label": "Spare",      "icon": "star",     "color": "grey",  "send": "" }
+  ]
+}
