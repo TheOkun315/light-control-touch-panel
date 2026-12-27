@@ -1,6 +1,9 @@
 #!/bin/bash
 # Installs the helper for this user: it starts at login and is restarted if it ever stops.
 # Safe to run again (for an update); your edited config.json is kept.
+#   bash install.sh              install or update
+#   bash install.sh --lightkey   the same, and take the buttons from the project that is open in Lightkey from now on
+#                                (the list you had stays beside it, as config-before-lightkey.json)
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 LABEL=com.lightkeypanel.helper
@@ -16,7 +19,7 @@ FIND="$SRC/find-python.sh"; [ -f "$FIND" ] || FIND="$SHARED/find-python.sh"
 PYTHON="$(bash "$FIND")"
 
 mkdir -p "$DEST/vendor" "$LOGS" "$HOME/Library/LaunchAgents"
-cp "$SRC/helper.py" "$SRC/fake_lightkey.py" "$DEST/"
+cp "$SRC/helper.py" "$SRC/lightkey_project.py" "$SRC/fake_lightkey.py" "$DEST/"
 cp "$SRC"/vendor/*.whl "$DEST/vendor/"
 [ ! -d "$SHARED/vendor" ] || cp "$SHARED"/vendor/*.whl "$DEST/vendor/"
 if [ -e "$DEST/config.json" ]; then
@@ -25,6 +28,23 @@ if [ -e "$DEST/config.json" ]; then
   fi
 else
   cp "$SRC/config.json" "$DEST/"
+fi
+if [ "${1:-}" = "--lightkey" ]; then
+  "$PYTHON" - "$DEST/config.json" <<'PY'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+try:
+    data = json.loads(text.replace("\u201c", '"').replace("\u201d", '"'))
+except ValueError as e:
+    sys.exit(f"{path} has a mistake in it ({e}): fix it, or delete it, and run this again.")
+if data.get("buttons") != "lightkey":
+    kept = path.with_name("config-before-lightkey.json")
+    if not kept.exists():
+        kept.write_text(text, encoding="utf-8")
+    data["buttons"] = "lightkey"
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+PY
 fi
 if ! "$PYTHON" "$DEST/helper.py" --check; then
   echo "Fix $DEST/config.json (or delete it to start from the one in this folder) and run this again."

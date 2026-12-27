@@ -14,6 +14,10 @@ stays in front on the Mac. Made for church volunteers who need a few clear butto
 | [Lightkey](https://lightkeyapp.com) | through the small helper in this project | yes | built, UNTESTED with a real panel |
 | Other apps that take OSC messages on this Mac | through the helper; you write each button's message | UNTESTED | UNTESTED |
 
+**What updates by itself:** with LightUsher, the buttons and which scene is on. With Lightkey, the buttons can follow the project
+that is open (`install.sh --lightkey`, step 2; new, UNTESTED with a running Lightkey), but not which cue is on: the panel lights up the
+button that was last tapped on a panel. With other apps, nothing: you write the list of buttons.
+
 All use the same panel program, so a panel can move from one app to another without being flashed again. Only one app at a
 time can have a USB panel. With the helper and LightUsher on the same Mac, LightUsher (0.85.0 or later) stops the helper
 while it is open and starts it again when it quits.
@@ -56,8 +60,11 @@ with `--ili9341`.
 The helper is a small program with no window that starts at login and passes the panel's taps to Lightkey.
 
 ```bash
-bash helper/install.sh
+bash helper/install.sh --lightkey
 ```
+
+With `--lightkey` the buttons are the cue buttons on the Live page of the project that is open in Lightkey, in the same order and with
+their colors, and they change when you open another project or change the page. Without it, you write the list yourself (step 4).
 
 Your buttons live in `~/Library/Application Support/LightkeyPanel/config.json`; edits reach the panel within a second
 or two. `bash helper/uninstall.sh` stops it and keeps your buttons (`--all` removes them too).
@@ -76,6 +83,18 @@ Also in Lightkey, set up the Live view:
   be on, so tapping Worship turns Walk-in off. Without this, the cues pile up.
 
 ## 4. Choose your buttons
+
+**From Lightkey, by themselves.** `"buttons": "lightkey"` in `config.json` (what `install.sh --lightkey` writes there):
+
+- The helper only reads the project file. A change in Lightkey reaches the panel a few seconds after Lightkey has **saved** the project.
+- Buttons that touch in Lightkey replace each other. One that stands alone goes on with the first tap and off with the second.
+- The panel holds 12. With more cues, name some to leave out: `"leave_out": ["Start", "Fog"]`. The log names those without room.
+- Lightkey does not say which project is open. The helper takes the one Lightkey has open, else the one opened or saved last. If it picks
+  the wrong one, give the file: `"lightkey_project": "~/Documents/Weekly.lightkeyproj"`.
+- `python3 "$HOME/Library/Application Support/LightkeyPanel/helper.py" --check` says which project it uses. If macOS asks whether
+  Python may read a folder, allow it.
+
+**Or your own list,** with your own names, icons and messages:
 
 The panel starts with **Blackout** and **Panic** (ids `blackout` and `panic`), which do nothing until you give them a
 message. There is no tap-twice confirmation: a button acts on the first tap. Copy

@@ -9,7 +9,8 @@
   python3 helper.py --wifi-off          make the plugged-in panels forget it
 
 config.json holds everything: the buttons on the screen and the OSC message each one sends, and (for panels on Wi-Fi)
-"wifi": {"pin": "4 to 8 digits", "port": 7702}. Edits reach the panel within
+"wifi": {"pin": "4 to 8 digits", "port": 7702}. With  "buttons": "lightkey"  the buttons are the cues on the Live page of
+the project that is open in Lightkey, and follow it (lightkey_project.py). Edits reach the panel within
 a second or two, without a restart. Any number of panels can be plugged in; they show the same buttons.
 The program has no windows and never takes focus.
 """
@@ -33,6 +34,7 @@ for wheel in [*(HERE / "vendor").glob("*.whl"), *(HERE / "../../panel/tools/vend
     sys.path.insert(0, str(wheel))
 
 import serial  # noqa: E402
+import lightkey_project  # noqa: E402
 from pythonosc.osc_message_builder import OscMessageBuilder  # noqa: E402
 from serial.tools import list_ports  # noqa: E402
 
@@ -139,7 +141,70 @@ class Config:
         self.path = Path(path)
         self.stamp = None
         self.lock = threading.Lock()
+        self.follows = None  # with "buttons": "lightkey", what it says about the project: (path or "auto", names left out)
+        self.project, self.project_stamp, self.project_problem = None, None, None
+        self.made = None  # the buttons made from the project
         self.load()
+
+    def made_file(self):
+        return self.path.resolve().with_name("project-buttons.json")
+
+    def look_at_project(self):
+        """Finds the project and makes the buttons again when it is another one or has been saved. True when they are new."""
+        if not self.follows:
+            return False
+        where, leave_out = self.follows
+        path = lightkey_project.find_project() if where == "auto" else Path(where).expanduser()
+        problem = None
+        try:
+            if path is None:
+                raise lightkey_project.ProjectError("no Lightkey project was found on this Mac")
+            try:
+                stamp = (str(path), path.stat().st_mtime_ns, self.follows)
+            except OSError as e:
+                raise lightkey_project.ProjectError(str(e))
+            if stamp == self.project_stamp:
+                return False
+            page, cues = lightkey_project.read_page(path)
+            made, no_room = lightkey_project.buttons_from(cues, leave_out, MAX_BUTTONS)
+            if not made:
+                raise lightkey_project.ProjectError(f'its Live page "{page}" has no cue buttons')
+        except lightkey_project.ProjectError as e:
+            problem = f"{path.name if path else 'Lightkey'}: {e}"
+        if problem:
+            if problem != self.project_problem:  # once, not every few seconds
+                log.error("keeping the buttons as they are: %s", problem)
+            self.project_problem = problem
+            return False
+        self.project, self.project_stamp, self.project_problem, self.made = path, stamp, None, made
+        log.info('buttons from %s, Live page "%s": %s', path.name, page, ", ".join(b["label"] for b in made))
+        if no_room:
+            log.warning("no room on the panel for: %s", ", ".join(no_room))
+        try:
+            self.made_file().write_text(json.dumps(made, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        return True
+
+    def follow(self):
+        """Every few seconds, from the helper's own thread."""
+        if self.look_at_project():
+            with self.lock:
+                self.stamp = None  # the next refresh puts them on the panels
+
+    def project_items(self, data):
+        where, leave_out = data.get("lightkey_project", "auto"), data.get("leave_out", [])
+        if not isinstance(where, str) or not isinstance(leave_out, list) or not all(isinstance(n, str) for n in leave_out):
+            raise ConfigError('"lightkey_project" must be "auto" or a project file, and "leave_out" a list of cue names')
+        self.follows = (where, tuple(leave_out))
+        if self.made is None or (self.project_stamp and self.project_stamp[2] != self.follows):
+            self.look_at_project()
+        if self.made is None:
+            try:  # what they were last time
+                self.made = json.loads(self.made_file().read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+        return self.made or [{"id": "none", "label": "No Lightkey project found"}]
 
     def load(self):
         stamp = self.path.stat().st_mtime_ns
@@ -148,10 +213,14 @@ class Config:
             data = json.loads(text.replace("\u201c", '"').replace("\u201d", '"'))  # TextEdit types curly quotes
         except json.JSONDecodeError as e:
             raise ConfigError(f"{self.path.name} line {e.lineno}: {e.msg} (often a missing comma or quote)")
-        if not isinstance(data, dict) or not isinstance(data.get("buttons"), list):
-            raise ConfigError(f'{self.path.name} needs a "buttons" list')
+        if not isinstance(data, dict) or not (isinstance(data.get("buttons"), list) or data.get("buttons") == "lightkey"):
+            raise ConfigError(f'{self.path.name} needs a "buttons" list, or "buttons": "lightkey"')
+        if data["buttons"] == "lightkey":
+            items = self.project_items(data)
+        else:
+            items, self.follows = data["buttons"], None
         buttons = {}
-        for item in data["buttons"]:
+        for item in items:
             button = parse_button(item)
             if button["id"] in buttons:
                 raise ConfigError(f'two buttons have the id "{button["id"]}"')
@@ -199,7 +268,7 @@ class Config:
                 if self.path.stat().st_mtime_ns == self.stamp:
                     return
                 self.load()
-                log.info("config.json changed and was reloaded")
+                log.info("the buttons were read again")
             except (OSError, ConfigError) as e:
                 try:
                     stamp = self.path.stat().st_mtime_ns
@@ -312,6 +381,10 @@ class LightkeyWatch(threading.Thread):
                 if up:
                     self.buttons.forget()  # it has just been opened: nothing we sent before still counts
             self.up = up
+            try:
+                self.config.follow()
+            except Exception:  # noqa: BLE001  the panels go on with the buttons they have
+                log.exception("following the Lightkey project")
             time.sleep(3)
 
 
@@ -675,6 +748,10 @@ def main():
 
     if args.check:
         print(f"config.json is fine. Lightkey: {config.host}:{config.port}")
+        if config.follows:
+            print(f"Buttons from the project: {config.project or 'none found'}")
+            if config.project_problem:
+                print(f"PROBLEM: {config.project_problem}")
         for b in config.buttons.values():
             print(f"  {b['id']:12} {b['label']:14} {b['send_text'] or '(nothing assigned)'}")
             if b["send_off"]:

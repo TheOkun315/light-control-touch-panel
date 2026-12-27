@@ -2,6 +2,7 @@
 """python3 tests/test_panel.py   - the helper against a fake panel (a pseudo-terminal) and a real OSC listener."""
 import json
 import os
+import plistlib
 import pty
 import re
 import socket
@@ -11,6 +12,7 @@ import tempfile
 import time
 import tty
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -20,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PANEL = ROOT if (ROOT / "firmware").is_dir() else ROOT.parent / "panel"
 sys.path.insert(0, str(ROOT / "helper"))
 import helper  # noqa: E402
+import lightkey_project  # noqa: E402
 from pythonosc.osc_message import OscMessage  # noqa: E402
 
 
@@ -424,6 +427,115 @@ int main(int argc, char **argv) {
                 b.add_arg(a, "f" if isinstance(a, float) else "s")
             want.append(b.build().dgram.hex())
         self.assertEqual(out.split("\n")[:-1], want + [""])
+
+
+def save_project(path, buttons, page="Main"):
+    """A project file with only what the helper reads: one Live page of (cue, color, x, y) buttons, 120 x 36 as Lightkey's are."""
+    uid = plistlib.UID
+    objects = ["$null", {"$classname": "LXCpanButton"}, {"$classname": "LXControlPanel"}]
+
+    def add(thing):
+        objects.append(thing)
+        return uid(len(objects) - 1)
+
+    items = [add({"$class": uid(1), "cue": add({"name": add(name)}), "colorName": add(color) if color else uid(0),
+                  "rect": add(f"{{{{{x}, {y}}}, {{120, 36}}}}")}) for name, color, x, y in buttons]
+    page = add({"$class": uid(2), "name": add(page), "items": add({"NS.objects": items})})
+    top = {"livePanels": add({"NS.objects": [page]}), "selectedLivePanel": page}
+    temp = Path(path).with_suffix(".tmp")
+    temp.write_bytes(plistlib.dumps({"$objects": objects, "$top": top}, fmt=plistlib.FMT_BINARY))
+    temp.replace(path)
+
+
+class FromTheProject(unittest.TestCase):
+    """"buttons": "lightkey": the cues on the Live page of the project."""
+
+    def setUp(self):
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.project, self.config = self.dir / "Weekly.lightkeyproj", self.dir / "config.json"
+
+    def made(self, buttons, **kw):
+        save_project(self.project, buttons)
+        return lightkey_project.buttons_from(lightkey_project.read_page(self.project)[1], **kw)
+
+    def test_names_order_colors_and_groups(self):
+        made, left = self.made([("SERMON", "Turquoise", 245, 31), ("WALK IN", "Indigo", 125, 31), ("Oración", None, 125, 67),
+                                ("Fog / Haze", None, 600, 300), ("WALK IN", None, 365, 31)])
+        self.assertEqual([b["id"] for b in made], ["walk_in", "sermon", "oracion", "fog_haze"])
+        self.assertEqual(made[0]["send"], "/live/selected/cue/WALK_IN/activate")
+        self.assertEqual(made[3]["send"], "/live/selected/cue/Fog_?_Haze/activate")
+        self.assertEqual((made[1]["icon"], made[1]["color"], made[2]["icon"]), ("book", "teal", "pray"))
+        # Touching buttons are one group; one standing alone goes off again with a second tap.
+        self.assertEqual(len({b["group"] for b in made[:3]}), 1)
+        self.assertNotIn("group", made[3])
+        self.assertEqual(made[3]["send_off"], "/live/selected/cue/Fog_?_Haze/deactivate")
+        self.assertEqual(left, [])
+        for button in made:
+            helper.parse_button(button)
+
+    def test_corners_do_not_make_a_group(self):
+        made, _ = self.made([("A", None, 0, 0), ("B", None, 120, 36)])
+        self.assertTrue(all("group" not in b for b in made))
+
+    def test_more_cues_than_fit(self):
+        cues = [(f"Cue {n}", None, 0, n * 36) for n in range(15)]
+        made, left = self.made(cues, leave_out=["cue 0"])
+        self.assertEqual((made[0]["label"], len(made), left), ("Cue 1", 12, ["Cue 13", "Cue 14"]))
+
+    def test_the_buttons_follow_a_saved_project_and_survive_a_broken_one(self):
+        save_project(self.project, [("Walk in", None, 0, 0)])
+        self.config.write_text(json.dumps({"buttons": "lightkey", "lightkey_project": str(self.project)}))
+        config = helper.Config(self.config)
+        self.assertEqual(list(config.buttons), ["walk_in"])
+        before = config.layout_hash
+        time.sleep(0.02)
+        save_project(self.project, [("Walk in", None, 0, 0), ("Worship", None, 120, 0)])
+        config.follow()
+        config.refresh()
+        self.assertEqual(list(config.buttons), ["walk_in", "worship"])
+        self.assertNotEqual(config.layout_hash, before)
+        self.project.write_bytes(b"half a file")
+        with self.assertLogs("helper", "ERROR") as logged:
+            config.follow()
+            config.follow()
+        config.refresh()
+        self.assertEqual((len(logged.output), list(config.buttons)), (1, ["walk_in", "worship"]))
+        # The Mac starts with the project out of reach: the buttons it had last time.
+        with self.assertLogs("helper", "ERROR"):
+            self.assertEqual(list(helper.Config(self.config).buttons), ["walk_in", "worship"])
+
+    def test_another_project_opened_in_lightkey(self):
+        other = self.dir / "Christmas.lightkeyproj"
+        save_project(self.project, [("Walk in", None, 0, 0)])
+        save_project(other, [("Manger", None, 0, 0)])
+        self.config.write_text(json.dumps({"buttons": "lightkey"}))
+        with unittest.mock.patch.object(lightkey_project, "find_project", side_effect=[self.project, other, None]):
+            config = helper.Config(self.config)
+            self.assertEqual(list(config.buttons), ["walk_in"])
+            config.follow()
+            config.refresh()
+            self.assertEqual(list(config.buttons), ["manger"])
+            with self.assertLogs("helper", "ERROR"):
+                config.follow()
+            config.refresh()
+            self.assertEqual(list(config.buttons), ["manger"])
+        # Back to a list written by hand.
+        time.sleep(0.02)
+        self.config.write_text(json.dumps({"buttons": [{"id": "mine"}]}))
+        config.refresh()
+        config.follow()
+        self.assertEqual(list(config.buttons), ["mine"])
+
+    def test_the_project_used_last_is_the_one(self):
+        a, b = self.project, self.dir / "Christmas.lightkeyproj"
+        for path, when in ((a, 2000), (b, 1000)):
+            save_project(path, [("A", None, 0, 0)])
+            os.utime(path, (when, when))
+        said = {"mdfind": f"{a}\n{b}\n", "pgrep": "", "mdls": "(null)"}
+        with unittest.mock.patch.object(lightkey_project, "run", side_effect=lambda *c: said[Path(c[0]).name]):
+            self.assertEqual(lightkey_project.find_project(), a)
+            said.update(pgrep="77\n", lsof=f"p77\nn{b}\n")  # Lightkey has this one open
+            self.assertEqual(lightkey_project.find_project(), b)
 
 
 if __name__ == "__main__":
