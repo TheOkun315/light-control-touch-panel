@@ -5,6 +5,7 @@
 #   bash flash.sh            the ready-made program from prebuilt/ (about a minute)
 #   bash flash.sh --2.8      only the 2.8" panel, when both are plugged in (--4 for the 4")
 #   bash flash.sh --2.4      the 2.4" panel (ESP32-2432S024R)
+#   bash flash.sh --port /dev/cu.usbserial-120   only the panel on that port, when several are plugged in
 #   bash flash.sh --build    build it from firmware/ first (after changing the code; needs PlatformIO)
 #   bash flash.sh --wipe     also erase everything else on the board first (saved buttons, old Wi-Fi passwords)
 #   bash flash.sh --keep     only the program: the panel keeps its buttons, Wi-Fi and settings (it must already run
@@ -13,9 +14,11 @@
 # Button names, colors and messages do NOT need this: edit the helper's config.json instead.
 set -euo pipefail
 cd "$(dirname "$0")"
-BUILD="" WIPE="" KEEP="" VARIANT="" ONLY="inch panel" SMALL=""
+BUILD="" WIPE="" KEEP="" VARIANT="" ONLY="inch panel" SMALL="" WANT="" NEXT=""
 for a in "$@"; do
+  if [ -n "$NEXT" ]; then WANT="$a" NEXT=""; continue; fi
   case "$a" in
+    --port) NEXT=1 ;;
     --2.8) ONLY="2.8-inch panel" ;;
     --2.4) ONLY="2.8-inch panel" SMALL=1 ;;  # the 2.4" has the same USB chip as the 2.8"
     --4) ONLY="4-inch panel" ;;
@@ -24,20 +27,23 @@ for a in "$@"; do
     --keep) KEEP=1 ;;
     --ili9341) VARIANT=-ili9341 ;;  # a 2.8" from a batch with the other display chip (garbled picture)
     --wifi) VARIANT=-wifi BUILD=1 ;;
-    *) sed -n '2,13p' "$0"; exit 1 ;;
+    *) sed -n '2,14p' "$0"; exit 1 ;;
   esac
 done
+[ -z "$NEXT" ] || { echo "--port needs a port after it, such as /dev/cu.usbserial-120."; exit 1; }
 LABEL=com.lightkeypanel.helper
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
 PYTHON="$(bash helper/find-python.sh)"
 FOUND="$("$PYTHON" helper/helper.py --ports | grep -F "$ONLY" || true)"
+# Still only a port the list above calls a panel: anything else on USB is never opened.
+[ -z "$WANT" ] || FOUND="$(printf '%s\n' "$FOUND" | awk -v p="$WANT" '$1 == p')"
 COUNT="$(printf '%s' "$FOUND" | grep -c . || true)"
 if [ "$COUNT" -eq 0 ]; then
   echo "No panel found. Plug it in with a USB-A to USB-C cable that carries data (not a charge-only one)."
   exit 1
 elif [ "$COUNT" -gt 1 ]; then
-  echo "More than one possible panel is plugged in. Add --2.8 or --4, or leave only the one you want to flash:"
+  echo "More than one possible panel is plugged in. Add --port and its port, or leave only the one you want to flash:"
   echo "$FOUND"
   exit 1
 fi

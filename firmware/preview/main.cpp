@@ -111,7 +111,7 @@ int main(int argc, char **argv) {  // preview <folder> <width> <height> [layout 
     tile.id = "@house", tile.label = words::spanish() ? "Luces de la sala" : "House lights", tile.group = "", tile.send = tile.sendOff = "";
     tile.color = 0xFFD28A;
     for (int level : {0, 100, 50}) {
-      ui::house = level, ui::houseStrip(tile);
+      tile.level = level, ui::houseStrip(tile);
       ui::screen(s, with, ui::Link::Ready, "", looks, lit);
       save(s, dir + "h-house-" + std::to_string(level) + ".ppm");
     }
@@ -121,18 +121,28 @@ int main(int argc, char **argv) {  // preview <folder> <width> <height> [layout 
       assert(ui::houseAt(r.x + r.w / 2, r.y + r.h / 2) == ui::HOUSE_LEVEL + k && r.x + r.w < ui::W && r.y + r.h < ui::H);
     }
     assert(ui::houseAt(ui::W / 2, ui::H - ui::houseSheetH() - 1) == ui::HOUSE_CLOSE);
-    ui::houseSheet(s, tile.label, -1), save(s, dir + "i-house-sheet.ppm");
+    ui::houseSheet(s, tile, -1), save(s, dir + "i-house-sheet.ppm");
     // Drawn over itself, as while it is open: a level just tapped, then a narrower number, then one between the steps.
-    ui::houseSheet(s, tile.label, 25, false), save(s, dir + "i-house-asked.ppm");
-    ui::house = 5, ui::houseSheet(s, tile.label, -1, false), save(s, dir + "i-house-between.ppm");
+    ui::houseSheet(s, tile, 25, false), save(s, dir + "i-house-asked.ppm");
+    tile.level = 5, ui::houseSheet(s, tile, -1, false), save(s, dir + "i-house-between.ppm");
     // A hallway panel with few buttons, where the tiles are larger.
     Layout few = with;
     few.buttons.insert(few.buttons.begin() + 2, tile);
     for (int n : {9, 7, 6, 5, 4, 3}) {
-      few.buttons.resize(n), ui::house = 100, ui::houseStrip(few.buttons[2]);
+      few.buttons.resize(n), few.buttons[2].level = 100, ui::houseStrip(few.buttons[2]);
       ui::screen(s, few, ui::Link::Ready, "", looks, lit), save(s, dir + "j-house-of-" + std::to_string(n) + ".ppm");
     }
-    ui::house = -1;
+    // Beside it the stage's and a group's (program 52), each with its own level.
+    Layout three = with;
+    int at = index("house_50");
+    three.buttons.insert(three.buttons.begin() + at + 1, 2, tile);
+    Button &stage = three.buttons[at + 1], &speaker = three.buttons[at + 2];
+    stage.id = "@stage", stage.label = words::spanish() ? "Luces del escenario" : "Stage lights", stage.color = 0x8FE0C8, stage.level = 100;
+    speaker.id = "@f.0a1b2c3d", speaker.label = words::spanish() ? "Orador" : "Speaker", speaker.color = 0xC8B6FF, speaker.level = 75;
+    three.buttons[at].level = 25;
+    for (int k = 0; k < 3; k++) ui::houseStrip(three.buttons[at + k]);
+    ui::screen(s, three, ui::Link::Ready, "", looks, lit), save(s, dir + "h-faders.ppm");
+    ui::houseSheet(s, stage, 50), save(s, dir + "i-fader-sheet.ppm");
   }
   // A message from the booth (program 47): short, usual, the longest there can be, and one with a very long word.
   {

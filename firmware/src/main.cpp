@@ -12,6 +12,7 @@
 //                  STATE:<id>:1 | 0                 draw this button lit or not
 //                  LEVEL:@house:<0-100>             program 46: where the house lights are set. The tile @house opens
 //                                                   a sheet of levels; a tap there sends BTN:@house=<level>
+//                                                   Program 52: the same for @stage and for groups, @f.<number>
 //                  LAYOUT  S<tab>... B<tab>...  END:<hash>    new buttons (layout.h); sent when the hashes differ
 //                  NET:<network><tab><password><tab><address><tab><port><tab><PIN>   Wi-Fi to LightUsher; NET: = off.
 //                                                   Version 26 also lets a PIN holder repair Wi-Fi from the panel's
@@ -80,12 +81,13 @@
 #include "settings_page.h"
 #endif
 
+// Program 52: the stage and the groups with a fader on Live have the house lights' sheet of levels too.
 // Program 48: a room panel switches its lights through a building hub by itself while LightUsher does not answer (rooms.h).
 // Program 47: messages from the booth, full screen until tapped.
 // (46: the tile @house, how bright the house lights are, with a sheet of levels; 45: a lit Panic says "Tap to
 // undo"; 44: Blackout and Panic breathe red while on; 43: "Find this panel" and
 // the 4" panel's sound-level bar; 42: the 2.8" panel dims in a dark room; 41: Wi-Fi signal and the next cue.)
-static const char *VERSION = "51";
+static const char *VERSION = "52";
 static const uint32_t LINK_LOST_MS = 4000, ACK_TIMEOUT_MS = 1500, SENT_MS = 700, FAILED_MS = 2500;
 
 static bool loopWatchdogArmed;
@@ -320,17 +322,12 @@ static void readRoom() {
 #endif
 }
 
-// The house lights' tile @house and its sheet of levels (version 46).
+// The sheet of levels of the house lights' tile (version 46) or of a fader's (version 52), one at a time.
+static int levelTile = -1;   // whose sheet was opened last; -1: none with these buttons
 static int houseAsked = -1;  // the level tapped, until LightUsher has answered; -1: none
 static uint32_t houseShownAt;
-static int houseButton() {  // -1: not on this panel
-  for (int i = 0; i < count(); i++)
-    if (layout.buttons[i].id == "@house") return i;
-  return -1;
-}
 static void drawHouse(bool all = true) {
-  int i = houseButton();
-  if (i >= 0) ui::houseSheet(lcd, layout.buttons[i].label, houseAsked, all);
+  if (levelTile >= 0) ui::houseSheet(lcd, layout.buttons[levelTile], houseAsked, all);
 }
 // The bar at the top is on the screen, with or without a sheet over the buttons.
 static bool barShown() { return mode == Mode::Buttons || mode == Mode::Menu || mode == Mode::House; }
@@ -458,7 +455,7 @@ static bool useLayout(const std::string &text) {
   layoutHash = Layout::hash(text);
   currentPage = 0;
   nextKnown = false;  // new buttons: the next cue comes again if this panel still has GO
-  ui::house = houseAsked = -1;  // and so does the house lights' level
+  levelTile = houseAsked = -1;  // and so do the levels
   if (mode == Mode::House) mode = Mode::Buttons;
   for (auto &l : lit) l = false;
 #if !WIFI_FALLBACK
@@ -500,7 +497,7 @@ static void setLit(int i, bool on) {
 }
 
 static void fail(int i, const std::string &why) {
-  if (layout.buttons[i].id == "@house") {
+  if (i == levelTile) {
     houseAsked = -1;
     if (mode == Mode::House) show(Mode::Buttons);  // the tile and the bar say what went wrong
   }
@@ -1026,25 +1023,27 @@ static void sendPress(int i, const std::string &id) {
 }
 
 static void press(int i) {
-  // The house lights' tile opens its sheet; without the Mac it says so at once, like any other button.
-  if (layout.buttons[i].id != "@house" || link() == ui::Link::None) return sendPress(i, layout.buttons[i].id);
-  houseAsked = -1, houseShownAt = lastTouch = millis();
+  // A tile with levels opens its sheet; without the Mac it says so at once, like any other button.
+  if (!layout.buttons[i].hasLevels() || link() == ui::Link::None) return sendPress(i, layout.buttons[i].id);
+  levelTile = i, houseAsked = -1, houseShownAt = lastTouch = millis();
   show(Mode::House);
 }
 
 static void closeHouse() {
   show(Mode::Buttons);
-  if (houseAsked >= 0) setLook(houseButton(), ui::Look::Pressed);  // still on its way: the tile says how it ends
+  if (houseAsked >= 0) setLook(levelTile, ui::Look::Pressed);  // still on its way: the tile says how it ends
 }
 
-// Where the house lights are set now, from LightUsher: the tile's number and its strip, and the sheet if it is open.
-static void setHouse(int level) {
-  int i = houseButton();
+// Where a tile's lights are set now, from LightUsher: its number and its strip, and its sheet if that is open.
+static void setLevel(int i, int level) {
+  Button &b = layout.buttons[i];
+  bool asked = i == levelTile && houseAsked >= 0;
   level = std::max(0, std::min(100, level));
-  if (i < 0 || (level == ui::house && houseAsked < 0)) return;
-  ui::house = level, houseAsked = -1;
-  ui::houseStrip(layout.buttons[i]);
-  if (mode == Mode::House) drawHouse(false);
+  if (level == b.level && !asked) return;
+  b.level = level;
+  if (asked) houseAsked = -1;
+  ui::houseStrip(b);
+  if (mode == Mode::House && i == levelTile) drawHouse(false);
   if (mode == Mode::Buttons && i / ui::pageSize() == currentPage) ui::button(lcd, layout, i, looks[i], lit[i], currentPage);
 }
 
@@ -1226,7 +1225,7 @@ static void onLine(const std::string &line, bool fromWifi) {
 #endif
   size_t b = rest.find(':');
   std::string id = rest.substr(0, b), extra = b == std::string::npos ? "" : rest.substr(b + 1);
-  if (id.rfind("@house=", 0) == 0) id = "@house";  // the Wi-Fi task's own errors name what was sent, level and all
+  if (id[0] == '@') id = id.substr(0, id.find('='));  // the Wi-Fi task's own errors name what was sent, level and all
   for (int i = 0; i < count(); i++) {
     if (layout.buttons[i].id != id) continue;
     if (kind == "ARM" && (id == "@blackout" || id == "@panic")) {
@@ -1235,12 +1234,12 @@ static void onLine(const std::string &line, bool fromWifi) {
       setLook(i, ui::Look::Armed);
     } else if (kind == "ACK") {
       setLook(i, ui::Look::Sent);
-      if (id == "@house" && houseAsked >= 0) setHouse(houseAsked);
+      if (i == levelTile && houseAsked >= 0) setLevel(i, houseAsked);
     } else if (kind == "ERR") {
       fail(i, extra.empty() ? "Not sent" : extra);
-    } else if (kind == "LEVEL" && id == "@house") {
+    } else if (kind == "LEVEL" && layout.buttons[i].hasLevels()) {
       // Not while a tap is on its way: this may still be the level from before it.
-      if (looks[i] != ui::Look::Pressed) setHouse(atoi(extra.c_str()));
+      if (looks[i] != ui::Look::Pressed) setLevel(i, atoi(extra.c_str()));
     } else if (kind == "STATE") {
       setLit(i, extra == "1");
     }
@@ -1523,15 +1522,17 @@ static void tap(int x, int y) {
     return;
   }
   if (mode == Mode::House) {
-    int k = ui::houseAt(x, y), i = houseButton();
+    int k = ui::houseAt(x, y), i = levelTile;
     if (millis() - houseShownAt < 500) return;  // the finger that opened it may bounce
     Serial.printf("#tap x=%d y=%d house %d\n", x, y, k);
     lastTouch = millis();
     if (k == ui::HOUSE_CLOSE || i < 0) return closeHouse();
-    if (k == ui::NOWHERE || looks[i] == ui::Look::Pressed) return;
+    if (k == ui::NOWHERE) return;
+    for (int j = 0; j < count(); j++)
+      if (looks[j] == ui::Look::Pressed) return;  // one at a time, also another tile's
     houseAsked = ui::HOUSE_LEVELS[k - ui::HOUSE_LEVEL];
     drawHouse(false);
-    return sendPress(i, "@house=" + std::to_string(houseAsked));
+    return sendPress(i, layout.buttons[i].id + "=" + std::to_string(houseAsked));
   }
   if (mode == Mode::Menu && millis() - menuShownAt < 500) return;
   int s = mode == Mode::Menu ? ui::menuAt(x, y) : ui::settingsAt(x, y);

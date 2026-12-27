@@ -18,9 +18,12 @@ struct Button {
   std::string id, label, group, send, sendOff;
   uint16_t icon = 0;
   uint32_t color = 0x8A93A0;
+  int level = -1;  // of a tile with a sheet of levels, 0 to 100; -1: LightUsher has not said
   bool hasStrip = false;  // false: draw none; true and empty: the scene leaves everything dark
   std::vector<std::pair<uint32_t, int>> strip;
   bool toggle() const { return !sendOff.empty(); }
+  // The house lights (version 46), the stage and the groups with a fader on Live (version 52): a tap opens the levels.
+  bool hasLevels() const { return id == "@house" || id == "@stage" || id.rfind("@f.", 0) == 0; }
 };
 
 struct Layout {

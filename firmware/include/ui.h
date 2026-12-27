@@ -24,8 +24,6 @@ static int W = 320, H = 240;
 // moves it about every 2.4 seconds and redraws just those two buttons (program 44).
 static int breath = 100;
 static bool large;  // the 4" screen, in either direction
-// Where the house lights are set, 0 to 100, for the tile @house (version 46); -1: LightUsher has not said.
-static int house = -1;
 static bool big() { return large; }
 static bool upright() { return H > W; }  // turned 90 degrees, for a wall
 static int headerH() { return big() ? 44 : 32; }
@@ -43,7 +41,7 @@ static void resize(int w, int h) { W = w, H = h; }
 static void begin(int w, int h) {
   W = w, H = h;
   large = std::max(w, h) >= 480;
-  static lgfx::PointerWrapper data[5];
+  static lgfx::PointerWrapper data[6];
   auto load = [](lgfx::VLWfont &font, lgfx::PointerWrapper &d, const uint8_t *bytes, size_t n) {
     d.set(bytes, n);
     font.loadFont(&d);
@@ -54,6 +52,7 @@ static void begin(int w, int h) {
     load(fSmall, data[2], TEXT_17, sizeof TEXT_17);
     load(fIcons, data[3], ICONS_48, sizeof ICONS_48);
     load(fIconsSmall, data[4], ICONS_28, sizeof ICONS_28);
+    load(fTiny, data[5], TEXT_15, sizeof TEXT_15);  // a long word on a button (Spanish menu); not loaded, it crashed
   } else {
     load(fTitle, data[0], TEXT_15, sizeof TEXT_15);
     load(fLabel, data[1], TEXT_19, sizeof TEXT_19);
@@ -259,9 +258,9 @@ static void button(lgfx::LovyanGFX &screen, const Layout &all, int i, Look look,
     text = words::tr("Tap again"), ink = WARN;
   }
 
-  // The house lights' tile says how far up they are: where the icon is, or after the name on a low, wide tile.
+  // The tile of the house lights or a fader says how far up they are: where the icon is, or after the name on a low, wide tile.
   std::string level;
-  if (b.id == "@house" && house >= 0 && look != Look::Failed) level = std::to_string(house) + "%";
+  if (b.hasLevels() && b.level >= 0 && look != Look::Failed) level = std::to_string(b.level) + "%";
   auto mark = [&](int x, int y, const lgfx::VLWfont &icons, const lgfx::VLWfont &digits) {
     if (level.empty() || look == Look::Sent) return glyph(g, icon, x, y, iconInk, icons);
     g.setFont(&digits);
@@ -515,7 +514,7 @@ static void menu(lgfx::LovyanGFX &g, const Info &info) {
     choice(g, spot(c.first), words::tr(c.second), false, nullptr, sheetColor());
 }
 
-// The house lights' sheet (version 46), over the buttons after a tap on the tile @house. Five big buttons instead of a
+// The house lights' sheet (version 46), over the buttons after a tap on their tile, or on a fader's (version 52). Five big buttons instead of a
 // slider: on a resistive screen (the 2.8" and 2.4") a finger jumps too much to drag one.
 static const int HOUSE_LEVELS[] = {0, 25, 50, 75, 100};
 static int houseAcross() { return upright() ? 3 : 5; }
@@ -538,17 +537,17 @@ static int houseAt(int x, int y) {
   return y < H - houseSheetH() ? HOUSE_CLOSE : NOWHERE;
 }
 
-// The tile's strip: how far up the house lights are.
+// The tile's strip: how far up its lights are.
 static void houseStrip(Button &b) {
-  b.hasStrip = house >= 0;
+  b.hasStrip = b.level >= 0;
   b.strip.clear();
-  if (house > 0) b.strip.push_back({b.color, house});
-  if (house > 0 && house < 100) b.strip.push_back({mix(BACK, 0, 30), 100 - house});
+  if (b.level > 0) b.strip.push_back({b.color, b.level});
+  if (b.level > 0 && b.level < 100) b.strip.push_back({mix(BACK, 0, 30), 100 - b.level});
 }
 
 // `asked`: the level just tapped, until LightUsher has answered; -1 otherwise. `all`: the sheet itself too, not only
 // the level and the five buttons, which change while it is open (no flash at every tap).
-static void houseSheet(lgfx::LovyanGFX &g, const std::string &name, int asked, bool all = true) {
+static void houseSheet(lgfx::LovyanGFX &g, const Button &b, int asked, bool all = true) {
   int p = pad(), y = H - houseSheetH() + (big() ? 20 : 16);
   if (all) {
     sheet(g, houseSheetH());
@@ -559,16 +558,16 @@ static void houseSheet(lgfx::LovyanGFX &g, const std::string &name, int asked, b
   if (all) {
     g.setTextDatum(top_left);
     g.setTextColor(rgb(TEXT));
-    g.drawString(fitted(g, name, W - 3 * p - most).c_str(), p, y);
+    g.drawString(fitted(g, b.label, W - 3 * p - most).c_str(), p, y);
   }
-  std::string now = house < 0 ? " " : std::to_string(house) + "%";
+  std::string now = b.level < 0 ? " " : std::to_string(b.level) + "%";
   g.setTextDatum(top_right);
   g.setTextColor(rgb(WARN), rgb(sheetColor()));
   g.setTextPadding(most);
   g.drawString(now.c_str(), W - p, y);
   g.setTextPadding(0);
   for (int k = 0; k < 5; k++)
-    choice(g, houseRect(k), std::to_string(HOUSE_LEVELS[k]), HOUSE_LEVELS[k] == (asked >= 0 ? asked : house),
+    choice(g, houseRect(k), std::to_string(HOUSE_LEVELS[k]), HOUSE_LEVELS[k] == (asked >= 0 ? asked : b.level),
            big() ? &fLabel : &fTitle, sheetColor());
 }
 
