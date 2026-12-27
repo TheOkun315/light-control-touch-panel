@@ -4,6 +4,9 @@ A small touch screen with big buttons that runs your house and stage light contr
 or a music stand. Tap **Walk-in**, **Worship** or **Blackout** and the lights change while ProPresenter (or anything else)
 stays in front on the Mac. Made for church volunteers who need a few clear buttons, not a lighting console.
 
+**Designed for [LightUsher](https://lightusher.com/), and also works with Lightkey,** and should work with other lighting apps that take
+OSC messages. That is why a panel shows the LightUsher logo for a moment when it starts, whichever app it is used with.
+
 ![The 4-inch panel](pictures/screens-4inch.png)
 
 ## Which apps it works with
@@ -15,7 +18,7 @@ stays in front on the Mac. Made for church volunteers who need a few clear butto
 | Other apps that take OSC messages on this Mac | through the helper; you write each button's message | UNTESTED | UNTESTED |
 
 **What updates by itself:** with LightUsher, the buttons and which scene is on. With Lightkey, the buttons can follow the project
-that you choose in the app (step 2; new, UNTESTED with a running Lightkey), but not which cue is on: the panel lights up the
+that you choose in the app (step 2), but not which cue is on: the panel lights up the
 button that was last tapped on a panel. With other apps, nothing: you write the list of buttons.
 
 All use the same panel program, so a panel can move from one app to another without being flashed again. Only one app at a
@@ -57,7 +60,7 @@ with `--ili9341`.
 
 ## 2. The app, or the helper without a window
 
-**The app (new; UNTESTED with a running Lightkey):** opened beside Lightkey when you use the panels, closed the rest of the time.
+**The app (new; first used with a real Lightkey on 27 December 2026):** opened beside Lightkey when you use the panels, closed the rest of the time.
 
 ```bash
 bash app/install.sh
