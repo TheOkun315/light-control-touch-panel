@@ -87,7 +87,7 @@
 // (46: the tile @house, how bright the house lights are, with a sheet of levels; 45: a lit Panic says "Tap to
 // undo"; 44: Blackout and Panic breathe red while on; 43: "Find this panel" and
 // the 4" panel's sound-level bar; 42: the 2.8" panel dims in a dark room; 41: Wi-Fi signal and the next cue.)
-static const char *VERSION = "52";
+static const char *VERSION = "53";
 static const uint32_t LINK_LOST_MS = 4000, ACK_TIMEOUT_MS = 1500, SENT_MS = 700, FAILED_MS = 2500;
 
 static bool loopWatchdogArmed;
@@ -1025,6 +1025,9 @@ static void sendPress(int i, const std::string &id) {
 static void press(int i) {
   // A tile with levels opens its sheet; without the Mac it says so at once, like any other button.
   if (!layout.buttons[i].hasLevels() || link() == ui::Link::None) return sendPress(i, layout.buttons[i].id);
+  // Not while a press is on its way (version 53): the sheet would hide how it ends, and a level in it could take its place.
+  for (int j = 0; j < count(); j++)
+    if (looks[j] == ui::Look::Pressed) return;
   levelTile = i, houseAsked = -1, houseShownAt = lastTouch = millis();
   show(Mode::House);
 }

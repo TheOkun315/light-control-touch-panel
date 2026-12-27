@@ -55,7 +55,8 @@ esac
 # A board already running a panel program says which board it is: trust that over the guess, so a 2.4" panel does not
 # get the 2.8" program (a dark screen) just because --2.4 was left off. Only when no board option was given; if the
 # port is busy or the board is silent, the guess stands.
-if [ "$BOARD" = cyd28 ] && [ -z "$VARIANT" ] && [ -z "$SMALL" ] && [ "$ONLY" = "inch panel" ]; then
+# With --port, and no board named, it has to say so: other things have the same USB chips (review 80).
+if [ -z "$VARIANT" ] && [ -z "$SMALL" ] && [ "$ONLY" = "inch panel" ] && { [ "$BOARD" = cyd28 ] || [ -n "$WANT" ]; }; then
   SAID="$("$PYTHON" -I -c '
 import sys, time, glob
 sys.path[:0] = glob.glob(sys.argv[2] + "/*.whl")  # the helper'"'"'s own pyserial
@@ -75,6 +76,11 @@ if found:
 elif b"HELLO:" in buf:
     print("?")
 ' "$PORT" helper/vendor 2>/dev/null || true)"
+  if [ -n "$WANT" ] && [ -z "$SAID" ]; then
+    echo "$WANT does not answer as a touch panel. Close LightUsher if it is open and try again. If it really is a panel (a new board, or"
+    echo "the wrong program on it), name it: --2.4, --2.8 or --4."
+    exit 1
+  fi
   case "$SAID" in
     cyd24) BOARD=cyd24; echo "The panel says it is a 2.4-inch board." ;;
     cyd28-ili9341) VARIANT=-ili9341; echo "The panel says it is a 2.8-inch board with the other display chip." ;;
