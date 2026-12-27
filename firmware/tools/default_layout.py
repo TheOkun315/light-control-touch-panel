@@ -1,7 +1,6 @@
 """Before each build: makes include/default_layout.h, the buttons a panel shows before it has ever met LightUsher,
-from helper/config.json. --output writes it elsewhere, for checks in scratch space."""
+from tools/factory-layout.txt. --output writes it elsewhere, for checks in scratch space."""
 import argparse
-import sys
 from pathlib import Path
 
 try:
@@ -9,13 +8,12 @@ try:
     ROOT = Path(env["PROJECT_DIR"]).parent  # noqa: F821
 except NameError:
     ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "helper"))
-import helper  # noqa: E402
+FACTORY = ROOT / "tools/factory-layout.txt"  # the lines of a layout, as they are sent to a panel
 
 
-def header_for(config):
-    text = helper.Config(config).layout
-    new = '// Made from helper/config.json by tools/default_layout.py; do not edit.\n#pragma once\n' \
+def header_for(layout):
+    text = layout.read_text(encoding="utf-8")
+    new = '// Made from tools/factory-layout.txt by tools/default_layout.py; do not edit.\n#pragma once\n' \
           'static const char DEFAULT_LAYOUT[] =\n'
     for line in text.splitlines():
         quoted = line.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "\\t")
@@ -24,7 +22,7 @@ def header_for(config):
 
 
 def write_header(out):
-    new = header_for(ROOT / "helper/config.json")
+    new = header_for(FACTORY)
     if not out.exists() or out.read_text(encoding="utf-8") != new:
         out.write_text(new, encoding="utf-8")
 

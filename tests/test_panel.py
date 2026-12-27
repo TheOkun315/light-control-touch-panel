@@ -16,6 +16,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# The panel program: inside the built project, or panel/ beside this folder in the repository.
+PANEL = ROOT if (ROOT / "firmware").is_dir() else ROOT.parent / "panel"
 sys.path.insert(0, str(ROOT / "helper"))
 import helper  # noqa: E402
 from pythonosc.osc_message import OscMessage  # noqa: E402
@@ -303,7 +305,7 @@ class Pieces(unittest.TestCase):
         self.assertTrue(all(not b["send"] and not b["send_off"] for b in config.buttons.values()))
         with tempfile.TemporaryDirectory() as d:
             generated = Path(d) / "default_layout.h"
-            subprocess.run([sys.executable, ROOT / "firmware/tools/default_layout.py", "--output", generated], check=True)
+            subprocess.run([sys.executable, PANEL / "firmware/tools/default_layout.py", "--output", generated], check=True)
             host = Path(d) / "layout.cpp"
             host.write_text(r'''#include "default_layout.h"
 #include "layout.h"
@@ -326,8 +328,8 @@ int main(int argc, char **argv) {
 }
 ''')
             exe = Path(d) / "layout"
-            subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", "-I", ROOT / "firmware/include", host, "-o", exe], check=True)
-            subprocess.run([exe, ROOT / "firmware/preview/sample-layout.txt"], check=True)
+            subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", "-I", PANEL / "firmware/include", host, "-o", exe], check=True)
+            subprocess.run([exe, PANEL / "firmware/preview/sample-layout.txt"], check=True)
 
     def test_wifi_pins_like_houselights(self):
         for pin in ("1234", "4321", "0000", "1212", "7890", "123123"):
@@ -404,7 +406,7 @@ int main(int argc, char **argv) {
             helper.list_ports.comports = real
 
     def test_icon_names_match_the_firmware(self):
-        header = (ROOT / "firmware/include/fonts_generated.h").read_text()
+        header = (PANEL / "firmware/include/fonts_generated.h").read_text()
         self.assertEqual(helper.ICONS, set(re.findall(r'\{"(\w+)", 0x', header)))
 
     def test_wifi_encoder_matches_python_osc(self):
@@ -412,7 +414,7 @@ int main(int argc, char **argv) {
                    "/live/*/cue/Red/activate 2.5", "/live/selected/cue/*/dimmer neutral", "/abc"]
         with tempfile.TemporaryDirectory() as d:
             exe = Path(d) / "osc"
-            subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", ROOT / "tests/osc_host.cpp", "-o", exe], check=True)
+            subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", "-I", PANEL / "firmware/include", ROOT / "tests/osc_host.cpp", "-o", exe], check=True)
             out = subprocess.run([exe, *samples, "no slash"], capture_output=True, text=True, check=True).stdout
         want = []
         for s in samples:

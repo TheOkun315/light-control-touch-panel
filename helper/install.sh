@@ -10,11 +10,15 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
 [ "$(id -u)" -ne 0 ] || { echo "Please run this without sudo, as the person who runs the services."; exit 1; }
 
-PYTHON="$(bash "$SRC/find-python.sh")"
+# Shared with the panel's own files here in the repository; the built project has both beside this script.
+SHARED="$SRC/../../panel/tools"
+FIND="$SRC/find-python.sh"; [ -f "$FIND" ] || FIND="$SHARED/find-python.sh"
+PYTHON="$(bash "$FIND")"
 
 mkdir -p "$DEST/vendor" "$LOGS" "$HOME/Library/LaunchAgents"
 cp "$SRC/helper.py" "$SRC/fake_lightkey.py" "$DEST/"
 cp "$SRC"/vendor/*.whl "$DEST/vendor/"
+[ ! -d "$SHARED/vendor" ] || cp "$SHARED"/vendor/*.whl "$DEST/vendor/"
 if [ -e "$DEST/config.json" ]; then
   if cmp -s "$SRC/config.json" "$DEST/config.json"; then :; else
     echo "Keeping the config.json that is already installed (it differs from the one in this folder)."

@@ -80,7 +80,7 @@ inline const char *tr(const char *en) {
       {"Not sent", "No se envió"},
       {"The Mac did not answer", "La Mac no respondió"},
       {"LightUsher is busy; try again", "LightUsher está ocupado; intenta de nuevo"},
-      // Reasons LightUsher and the Lightkey helper give for a press that did not happen
+      // Reasons the program on the Mac gives for a press that did not happen
       {"Panel press expired or panels are off", "El toque llegó tarde o los paneles están apagados"},
       {"Not in this show", "No está en este show"},
       {"Ambiguous button", "Botón repetido"},

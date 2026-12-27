@@ -1,11 +1,11 @@
-// Touch panel for LightUsher (and the separate panel helper). A tap sends "BTN:<id>" over USB; the program on the
-// Mac (LightUsher, or the helper) acts on it and answers.
+// Touch panel for LightUsher. A tap sends "BTN:<id>" over USB; the program on the
+// Mac acts on it and answers.
 //
-//   panel -> Mac   HELLO:houselights-panel:<version>:<board>:<layout hash>    every second (before program 36:
-//                  HELLO:lightkey-panel:..., which LightUsher and the helper still accept)
+//   panel -> Mac   HELLO:houselights-panel:<version>:<board>:<layout hash>    every second (before program 36 the
+//                  second word was another; LightUsher still accepts it)
 //                  BTN:<id>
 //                  WIFI:<state>:<address>:<network>  every 2 s (version 4): off, joining, ok, no-house, wrong-pin, locked
-//                  #...                             notes for people, ignored by the helper
+//                  #...                             notes for people, ignored by the Mac
 //   Mac -> panel   HB:1 | HB:0                      every second; 0 = the Mac is not listening (panels off)
 //                  ACK:<id>  ERR:<id>:<reason>
 //                  ARM:<id>                        program 36: show Tap again for 3 seconds
@@ -62,7 +62,7 @@
 
 #include "osc.h"
 #include "wifi_secrets.h"
-// The direct OSC target for the Wi-Fi fallback; older wifi_secrets.h files call it LIGHTKEY_IP and LIGHTKEY_PORT.
+// The direct OSC target for the Wi-Fi fallback; older wifi_secrets.h files use the two names tested below.
 #if !defined(OSC_HOST_IP) && defined(LIGHTKEY_IP)
 #define OSC_HOST_IP LIGHTKEY_IP
 #define OSC_HOST_PORT LIGHTKEY_PORT

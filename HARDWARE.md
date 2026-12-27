@@ -34,7 +34,7 @@ Both programs are complete images, written at address 0.
 - Opening or closing the serial port can restart a panel. It is back in about 2 seconds. That is normal.
 - A panel remembers its last buttons in its own flash (NVS, "panel" / "layout") and shows them without the Mac.
 - If a board will not flash: hold BOOT, tap RESET, release BOOT, and run flash.sh again.
-- Taps in the wrong place on the 2.8": stop the helper (`bash helper/uninstall.sh`), watch the port with
+- Taps in the wrong place on the 2.8": quit LightUsher (or whatever else uses the port), watch the port with
   `screen /dev/cu.usbserial-… 115200`, and tap near each edge. Every tap prints `#touch across=… down=…`. Put the edge
   values into `TOUCH_LEFT/RIGHT/TOP/BOTTOM` in `board.h` and build.
 - The boards hold no Wi-Fi password and use no radio in the normal program.

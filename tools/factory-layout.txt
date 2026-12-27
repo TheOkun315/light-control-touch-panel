@@ -1,0 +1,3 @@
+S	60	0	Lighting
+B	blackout	Blackout	blackout	8F3038			
+B	panic	Panic	stop	FF5148			

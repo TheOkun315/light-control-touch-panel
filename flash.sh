@@ -11,7 +11,7 @@
 #   bash flash.sh --keep     only the program: the panel keeps its buttons, Wi-Fi and settings (it must already run
 #                            this panel program). Without it, the panel starts fresh.
 #
-# Button names, colors and messages do NOT need this: edit the helper's config.json instead.
+# Button names, colors and messages do NOT need this: the program on the Mac sends them.
 set -euo pipefail
 cd "$(dirname "$0")"
 BUILD="" WIPE="" KEEP="" VARIANT="" ONLY="inch panel" SMALL="" WANT="" NEXT=""
@@ -34,8 +34,8 @@ done
 LABEL=com.lightkeypanel.helper
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
-PYTHON="$(bash helper/find-python.sh)"
-FOUND="$("$PYTHON" helper/helper.py --ports | grep -F "$ONLY" || true)"
+PYTHON="$(bash tools/find-python.sh)"
+FOUND="$("$PYTHON" tools/ports.py | grep -F "$ONLY" || true)"
 # Still only a port the list above calls a panel: anything else on USB is never opened.
 [ -z "$WANT" ] || FOUND="$(printf '%s\n' "$FOUND" | awk -v p="$WANT" '$1 == p')"
 COUNT="$(printf '%s' "$FOUND" | grep -c . || true)"
@@ -59,7 +59,7 @@ esac
 if [ "$VARIANT" != -ili9341 ] && [ -z "$SMALL" ] && [ "$ONLY" = "inch panel" ] && { [ "$BOARD" = cyd28 ] || [ -n "$WANT" ]; }; then
   SAID="$("$PYTHON" -I -c '
 import sys, time, glob
-sys.path[:0] = glob.glob(sys.argv[2] + "/*.whl")  # the helper'"'"'s own pyserial
+sys.path[:0] = glob.glob(sys.argv[2] + "/*.whl")  # the pyserial that comes with this
 import serial
 s = serial.Serial(sys.argv[1], 115200, timeout=0.2)
 s.dtr = False; s.rts = False
@@ -75,7 +75,7 @@ if found:
     print(fields[3] if len(fields) > 3 and fields[3] else "?")
 elif b"HELLO:" in buf:
     print("?")
-' "$PORT" helper/vendor 2>/dev/null || true)"
+' "$PORT" tools/vendor 2>/dev/null || true)"
   if [ -n "$WANT" ] && [ -z "$SAID" ]; then
     echo "$WANT does not answer as a touch panel. Close LightUsher if it is open and try again. If it really is a panel (a new board, or"
     echo "the wrong program on it), name it: --2.4, --2.8 or --4."
@@ -117,13 +117,13 @@ if [ ! -x "$ESPTOOL" ]; then
 fi
 
 restart_helper() { [ ! -e "$PLIST" ] || launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null || true; }
-if [ -e "$PLIST" ]; then  # the helper holds the USB port
+if [ -e "$PLIST" ]; then  # a program started at login may hold the USB port
   trap restart_helper EXIT
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   sleep 2
 fi
 
-# Lightkey's DMX service (olad) opens every USB serial port each 20 seconds to look for DMX interfaces, which breaks off a
+# A DMX service on the Mac (olad) opens every USB serial port each 20 seconds to look for DMX interfaces, which breaks off a
 # flash. So: wait until it has let go, then keep everyone else out (TIOCEXCL) while esptool has the port open.
 flash_tool() {
   "$(dirname "$ESPTOOL")/python" - "$@" <<'PY'

@@ -28,7 +28,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-for wheel in (HERE / "vendor").glob("*.whl"):  # both libraries are pure Python and import straight from the wheel
+# In the repository pyserial is in panel/tools/vendor; the built project and an installed helper have both in vendor/.
+for wheel in [*(HERE / "vendor").glob("*.whl"), *(HERE / "../../panel/tools/vendor").glob("*.whl")]:  # pure Python
     sys.path.insert(0, str(wheel))
 
 import serial  # noqa: E402

@@ -1,4 +1,4 @@
-// Turns a message written the way Lightkey's manual writes them ("/output/master 0.5") into an OSC packet.
+// Turns a message written the way lighting apps' manuals write them ("/output/master 0.5") into an OSC packet.
 // No Arduino code in here, so it is also tested on the Mac (tests/).
 #pragma once
 #include <stdint.h>
