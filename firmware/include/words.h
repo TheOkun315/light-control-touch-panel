@@ -1,6 +1,6 @@
-// The panel's own words in English or Spanish (version 37). HouseLights sends "LANG:es" or "LANG:en" with its
+// The panel's own words in English or Spanish (version 37). LightUsher sends "LANG:es" or "LANG:en" with its
 // heartbeat; the panel keeps the last one, so it starts in the right language even without the Mac. Button names come
-// from the show and are never translated. The Spanish follows HouseLights' own Spanish pack (src/lib/i18n/es.json).
+// from the show and are never translated. The Spanish follows LightUsher's own Spanish pack (src/lib/i18n/es.json).
 // No Arduino code in here: preview/ uses it on a Mac.
 #pragma once
 #include <string.h>
@@ -59,7 +59,7 @@ inline const char *tr(const char *en) {
       // The PIN pad
       {"Enter the PIN", "Escribe el PIN"},
       {"Choose a 4-digit PIN", "Elige un PIN de 4 dígitos"},
-      {"HouseLights web remote PIN", "PIN del control web"},
+      {"LightUsher web remote PIN", "PIN del control web"},
       {"Enter it again", "Escríbelo otra vez"},
       {"Too many wrong PINs. Wait a minute", "Bloqueado 1 minuto"},
       {"Wrong PIN", "PIN incorrecto"},
@@ -70,7 +70,7 @@ inline const char *tr(const char *en) {
       {"Touch to wake", "Toca para activar"},
       // Problems with a press
       {"No Wi-Fi", "Sin Wi-Fi"},
-      {"HouseLights did not answer", "HouseLights no respondió"},
+      {"LightUsher did not answer", "LightUsher no respondió"},
       {"No connection to the Mac", "Sin conexión con la Mac"},
       {"No connection to the hub", "Sin conexión con el hub"},
       {"The light did not answer", "La luz no respondió"},
@@ -79,17 +79,17 @@ inline const char *tr(const char *en) {
       {"Wi-Fi send failed", "No se pudo enviar por Wi-Fi"},
       {"Not sent", "No se envió"},
       {"The Mac did not answer", "La Mac no respondió"},
-      {"HouseLights is busy; try again", "HouseLights está ocupado; intenta de nuevo"},
-      // Reasons HouseLights and the Lightkey helper give for a press that did not happen
+      {"LightUsher is busy; try again", "LightUsher está ocupado; intenta de nuevo"},
+      // Reasons LightUsher and the Lightkey helper give for a press that did not happen
       {"Panel press expired or panels are off", "El toque llegó tarde o los paneles están apagados"},
       {"Not in this show", "No está en este show"},
       {"Ambiguous button", "Botón repetido"},
-      {"The lighting engine command queue is full or stopped", "HouseLights no pudo aceptar el comando"},
+      {"The lighting engine command queue is full or stopped", "LightUsher no pudo aceptar el comando"},
       {"Not in config.json", "No está en config.json"},
       {"Nothing assigned yet", "Aún sin asignar"},
       {"Lightkey is not open", "Lightkey no está abierto"},
       {"Could not send", "No se pudo enviar"},
-      {"Wrong HouseLights PIN: tap here", "PIN incorrecto: toca aquí"},
+      {"Wrong LightUsher PIN: tap here", "PIN incorrecto: toca aquí"},
       {"Too many wrong PINs, waiting", "Muchos intentos, esperando"},
       // Connection, in the menu
       {"Connected by USB", "Conectado por USB"},

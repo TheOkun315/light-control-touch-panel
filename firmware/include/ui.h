@@ -24,7 +24,7 @@ static int W = 320, H = 240;
 // moves it about every 2.4 seconds and redraws just those two buttons (program 44).
 static int breath = 100;
 static bool large;  // the 4" screen, in either direction
-// Where the house lights are set, 0 to 100, for the tile @house (version 46); -1: HouseLights has not said.
+// Where the house lights are set, 0 to 100, for the tile @house (version 46); -1: LightUsher has not said.
 static int house = -1;
 static bool big() { return large; }
 static bool upright() { return H > W; }  // turned 90 degrees, for a wall
@@ -229,7 +229,7 @@ static void button(lgfx::LovyanGFX &screen, const Layout &all, int i, Look look,
     tile(g, r.w, r.h, TILE, EDGE, 1);
   }
   if (look == Look::Sent) icon = ICON_CHECK, iconInk = lit ? ink : GOOD;
-  // The colours the scene puts on stage, along the bottom edge (from HouseLights, version 8).
+  // The colours the scene puts on stage, along the bottom edge (from LightUsher, version 8).
   int stripH = b.hasStrip && look != Look::Failed ? 4 : 0;
   if (stripH) {
     int x = big() ? 12 : 8, w = r.w - 2 * x, y = r.h - stripH - (big() ? 6 : 5), total = 0;
@@ -546,7 +546,7 @@ static void houseStrip(Button &b) {
   if (house > 0 && house < 100) b.strip.push_back({mix(BACK, 0, 30), 100 - house});
 }
 
-// `asked`: the level just tapped, until HouseLights has answered; -1 otherwise. `all`: the sheet itself too, not only
+// `asked`: the level just tapped, until LightUsher has answered; -1 otherwise. `all`: the sheet itself too, not only
 // the level and the five buttons, which change while it is open (no flash at every tap).
 static void houseSheet(lgfx::LovyanGFX &g, const std::string &name, int asked, bool all = true) {
   int p = pad(), y = H - houseSheetH() + (big() ? 20 : 16);
@@ -583,7 +583,7 @@ static void settings(lgfx::LovyanGFX &g, const Info &info) {
   g.drawString(words::tr("Settings"), p, headerH() / 2);
   int after = p + g.textWidth(words::tr("Settings")) + 10;
   choice(g, spot(SET_DONE), words::tr("Done"), true);
-  // Which program this is, so a panel can be checked against HouseLights.
+  // Which program this is, so a panel can be checked against LightUsher.
   g.setFont(big() ? &fSmall : &fTiny);
   g.setTextColor(rgb(MUTED));
   std::string version = "v" + info.version + (info.built.empty() ? "" : " \xC2\xB7 " + info.built);

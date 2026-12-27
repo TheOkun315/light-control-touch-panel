@@ -206,7 +206,7 @@ class EndToEnd(unittest.TestCase):
 
 
 class Wifi(unittest.TestCase):
-    """Panels on Wi-Fi ask the helper the way they ask HouseLights, and get the same lines as over USB."""
+    """Panels on Wi-Fi ask the helper the way they ask LightUsher, and get the same lines as over USB."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -298,7 +298,7 @@ class Pieces(unittest.TestCase):
         self.assertEqual([b["label"] for b in config.buttons.values()], ["Blackout", "Panic"])
         self.assertEqual([b["icon"] for b in config.buttons.values()], ["blackout", "stop"])
         self.assertEqual([b["color"] for b in config.buttons.values()], ["8F3038", "FF5148"])
-        # HouseLights replaces the factory layout on connection. The separate Lightkey helper
+        # LightUsher replaces the factory layout on connection. The separate Lightkey helper
         # has no Panic action or two-tap protocol: never ship a guessed OSC command there.
         self.assertTrue(all(not b["send"] and not b["send_off"] for b in config.buttons.values()))
         with tempfile.TemporaryDirectory() as d:

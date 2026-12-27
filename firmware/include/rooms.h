@@ -1,6 +1,6 @@
-// A room panel without HouseLights: it asks a building hub (hub/) itself, so the lights in a room still work with the Mac off.
+// A room panel without LightUsher: it asks a building hub (hub/) itself, so the lights in a room still work with the Mac off.
 //
-// It needs nothing it does not have. HouseLights names a room's buttons after their lights (l_00158d0001a2b3c4_1, and room_all
+// It needs nothing it does not have. LightUsher names a room's buttons after their lights (l_00158d0001a2b3c4_1, and room_all
 // for all of them), the panel keeps its buttons over a restart, and its key is the one the hubs were given. A hub says every few
 // seconds on the network where it is. The hub's lines are described at the top of hub/firmware/src/main.cpp.
 //
@@ -72,7 +72,7 @@ class Hub {
   std::function<std::string(const std::string &)> prove;          // HMAC-SHA256 with the panel key, in hex
   std::function<std::string()> random;                            // 32 hex digits
   std::function<void(const std::string &)> found;                 // the address of the main hub, once it has proven the key
-  std::function<void(const std::string &)> say;                   // lines for the panel, as HouseLights would send them
+  std::function<void(const std::string &)> say;                   // lines for the panel, as LightUsher would send them
 
   bool there() const { return fd >= 0; }
 

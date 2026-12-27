@@ -1,12 +1,12 @@
 // The panel's own settings page, served at its Wi-Fi address (program version 6). It asks for the same PIN as
-// HouseLights' web remote, which HouseLights gave the panel with the Wi-Fi settings.
-// In Spanish when the phone's language is Spanish (version 37), like HouseLights' phone remote; the words are swapped
+// LightUsher's web remote, which LightUsher gave the panel with the Wi-Fi settings.
+// In Spanish when the phone's language is Spanish (version 37), like LightUsher's phone remote; the words are swapped
 // in the browser, so the panel serves one page.
 #pragma once
 
 static const char SETTINGS_PAGE[] = R"HTML(<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HouseLights panel</title>
+<title>LightUsher panel</title>
 <style>
   :root { --bg: #111317; --panel: #1d2026; --raised: #292e36; --line: #3c424c; --text: #f2f1ed; --muted: #aeb5bf;
           --accent: #ffb84d; --bad: #ff7777; }
@@ -38,10 +38,10 @@ static const char SETTINGS_PAGE[] = R"HTML(<!doctype html>
   [hidden] { display: none !important; }
 </style></head>
 <body><main>
-  <header><h1>HouseLights panel</h1><p id="panelName">Panel settings</p></header>
+  <header><h1>LightUsher panel</h1><p id="panelName">Panel settings</p></header>
   <form id="lock" class="card" onsubmit="event.preventDefault(); load(document.getElementById('pin').value)">
     <h2>Unlock settings</h2>
-    <p>Enter the PIN of HouseLights' web remote.</p>
+    <p>Enter the PIN of LightUsher's web remote.</p>
     <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN">
     <p class="error" id="error" role="alert"></p>
     <button id="open">Open</button>
@@ -66,7 +66,7 @@ static const char SETTINGS_PAGE[] = R"HTML(<!doctype html>
         <option value="30">30 minutes</option><option value="60">1 hour</option>
       </select><p class="error" id="minutesError" role="alert"></p></section>
     <section class="card"><h2>PIN lock: <b id="lockState"></b></h2>
-      <p>To set or turn off the PIN lock, use HouseLights (Remote, Touch panels) or the panel's own Settings (swipe up).</p>
+      <p>To set or turn off the PIN lock, use LightUsher (Remote, Touch panels) or the panel's own Settings (swipe up).</p>
       <p class="hint">Locked, the panel shows a dimmed clock. Without a PIN lock, a touch brings the buttons back and they wait 2 seconds before taking a tap.</p>
     </section>
     <section id="wifiBox" class="card" hidden><h2>Wi-Fi</h2>
@@ -86,8 +86,8 @@ static const char SETTINGS_PAGE[] = R"HTML(<!doctype html>
 <script>
   // Spanish, when the phone is in Spanish (version 37). Keys are the English exactly as it appears.
   const ES = {
-    "HouseLights panel": "Panel de HouseLights", "Panel settings": "Ajustes del panel", "Unlock settings": "Abrir los ajustes",
-    "Enter the PIN of HouseLights' web remote.": "Escribe el PIN del control web de HouseLights.", "Open": "Abrir",
+    "LightUsher panel": "Panel de LightUsher", "Panel settings": "Ajustes del panel", "Unlock settings": "Abrir los ajustes",
+    "Enter the PIN of LightUsher's web remote.": "Escribe el PIN del control web de LightUsher.", "Open": "Abrir",
     "Name and description": "Nombre y descripción", "Name, such as Booth left": "Nombre, como Cabina izquierda",
     "Description, such as By the stage door": "Descripción, como Junto a la puerta del escenario",
     "Panel name": "Nombre del panel", "Panel description": "Descripción del panel", "Save name": "Guardar nombre",
@@ -97,7 +97,7 @@ static const char SETTINGS_PAGE[] = R"HTML(<!doctype html>
     "Never by itself": "Nunca solo", "1 minute": "1 minuto", "2 minutes": "2 minutos", "5 minutes": "5 minutos",
     "10 minutes": "10 minutos", "15 minutes": "15 minutos", "30 minutes": "30 minutos", "1 hour": "1 hora",
     "PIN lock:": "Bloqueo con PIN:", "on": "activado", "off": "desactivado",
-    "To set or turn off the PIN lock, use HouseLights (Remote, Touch panels) or the panel's own Settings (swipe up).": "Para poner o quitar el bloqueo con PIN, usa HouseLights (Remotos, Paneles táctiles) o los Ajustes del propio panel (desliza hacia arriba).",
+    "To set or turn off the PIN lock, use LightUsher (Remote, Touch panels) or the panel's own Settings (swipe up).": "Para poner o quitar el bloqueo con PIN, usa LightUsher (Remotos, Paneles táctiles) o los Ajustes del propio panel (desliza hacia arriba).",
     "Locked, the panel shows a dimmed clock. Without a PIN lock, a touch brings the buttons back and they wait 2 seconds before taking a tap.": "Bloqueado, el panel muestra un reloj tenue. Sin bloqueo con PIN, un toque hace volver los botones, que esperan 2 segundos antes de aceptar un toque.",
     "Wi-Fi": "Wi-Fi", "Find networks": "Buscar redes", "Nearby networks": "Redes cercanas", "Network name": "Nombre de la red",
     "Wi-Fi password": "Contraseña del Wi-Fi", "Save Wi-Fi": "Guardar Wi-Fi", "Panel info": "Información del panel",
@@ -105,10 +105,10 @@ static const char SETTINGS_PAGE[] = R"HTML(<!doctype html>
     "No networks found. Type the name instead.": "No se encontraron redes. Escribe el nombre.", "Saving...": "Guardando...",
     "Program version": "Versión del programa", "built": "hecho el",
     "Too many wrong PINs. Try again in a minute.": "Demasiados PIN incorrectos. Intenta de nuevo en un minuto.",
-    "Choose a PIN for the web remote in HouseLights, then set up the panel's Wi-Fi again.": "Elige un PIN para el control web en HouseLights y luego vuelve a configurar el Wi-Fi del panel.",
+    "Choose a PIN for the web remote in LightUsher, then set up the panel's Wi-Fi again.": "Elige un PIN para el control web en LightUsher y luego vuelve a configurar el Wi-Fi del panel.",
     "Wrong PIN": "PIN incorrecto",
-    "Plug this panel into HouseLights by USB once; after that HouseLights can change this over Wi-Fi": "Conecta este panel a HouseLights por USB una vez; después HouseLights puede cambiar esto por Wi-Fi",
-    "Only HouseLights can change that: use Remote, Touch panels, or the panel's own Settings": "Solo HouseLights puede cambiar eso: usa Remotos, Paneles táctiles, o los Ajustes del propio panel",
+    "Plug this panel into LightUsher by USB once; after that LightUsher can change this over Wi-Fi": "Conecta este panel a LightUsher por USB una vez; después LightUsher puede cambiar esto por Wi-Fi",
+    "Only LightUsher can change that: use Remote, Touch panels, or the panel's own Settings": "Solo LightUsher puede cambiar eso: usa Remotos, Paneles táctiles, o los Ajustes del propio panel",
     "Finding networks works on the panel's own setup network only": "Buscar redes solo funciona en la red de configuración del propio panel",
     "Finding networks timed out. Try again.": "La búsqueda de redes tardó demasiado. Intenta de nuevo.",
     "Could not find networks. Try again.": "No se pudieron buscar redes. Intenta de nuevo.",
@@ -141,7 +141,7 @@ static const char SETTINGS_PAGE[] = R"HTML(<!doctype html>
   }
   function show(s) {
     rescue = !!s.rescue;
-    // Only on the panel's own setup network: on the church network, a new network is set from HouseLights.
+    // Only on the panel's own setup network: on the church network, a new network is set from LightUsher.
     $("wifiBox").hidden = !rescue;
     $("wifiHelp").textContent = t("The panel could not join its network, so it opened this one. Choose the network it should join now. The Mac's address and the PIN stay as they are.");
     $("lock").hidden = true, $("settings").hidden = false, $("info").hidden = false, $("error").textContent = "";

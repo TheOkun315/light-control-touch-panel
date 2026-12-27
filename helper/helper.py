@@ -48,7 +48,7 @@ ICONS = set("bulb half bulb_off blackout sun moon contrast flare spotlight power
             "piano mic announce book pray church heart star celebrate theater video water fire snow palette "
             "coffee home event play pause stop".split())  # pictures in icons.png
 MAX_BUTTONS, MAX_LAYOUT = 12, 3500  # what the panel can hold
-WIFI_PORT = 7702        # HouseLights uses 7701, so both can run on one Mac
+WIFI_PORT = 7702        # LightUsher uses 7701, so both can run on one Mac
 WIFI_TIMEOUT = 5.0      # a Wi-Fi panel that stops halfway through a request holds up only itself, for this long
 WIFI_ATTEMPTS, WIFI_LOCKOUT = 5, 60.0  # wrong PINs before a device waits, and how long
 WIFI_REQUEST_LIFE = 120.0  # Wi-Fi settings waiting for a plugged-in panel are dropped after this (they hold a password)
@@ -62,7 +62,7 @@ class ConfigError(Exception):
 
 
 def easy_pin(pin):
-    """The same as HouseLights: one digit repeated (0000), counting up or down (1234, 4321), or a run repeated (1212)."""
+    """The same as LightUsher: one digit repeated (0000), counting up or down (1234, 4321), or a run repeated (1212)."""
     digits = [int(c) for c in pin]
     if len(digits) < 2:
         return False
@@ -384,7 +384,7 @@ class WifiRequest:
 
 
 class WifiPanels(threading.Thread):
-    """Answers panels on Wi-Fi the way HouseLights does: GET /api/panel every second, POST /api/panel/press for a tap,
+    """Answers panels on Wi-Fi the way LightUsher does: GET /api/panel every second, POST /api/panel/press for a tap,
     both with the PIN in X-PIN, and the same lines as over USB in reply. Off when config.json has no Wi-Fi PIN."""
 
     def __init__(self, config, buttons, watch):

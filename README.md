@@ -12,7 +12,7 @@ other app that does too.
 
 ## What you need
 
-- One of these boards (no soldering; HouseLights' panel program runs on all three):
+- One of these boards (no soldering; LightUsher's panel program runs on all three):
 
   | | 4" | 2.8" | 2.4" |
   |---|---|---|---|
@@ -101,7 +101,7 @@ cannot ask Lightkey what is on, so a change made in Lightkey itself does not sho
 ## For developers
 
 - `firmware/` is the panel program (PlatformIO; `bash flash.sh --build` builds and flashes it). It is the same program
-  as HouseLights' panels, so both apps can use the same boards.
+  as LightUsher's panels, so both apps can use the same boards.
 - `helper/helper.py` speaks to panels over USB (lines such as `BTN:<id>`, `ACK:<id>`, `LAYOUT…END:<hash>`; see the top
   of `firmware/src/main.cpp`) and over Wi-Fi (`GET /api/panel`, `POST /api/panel/press`, with the PIN in `X-PIN`).
 - `python3 tests/test_panel.py` runs the helper against a pretend panel and a pretend Lightkey.
@@ -111,6 +111,6 @@ cannot ask Lightkey what is on, so a change made in Lightkey itself does not sho
 Copyright (C) 2026 Sam Okun. Free software under the GNU General Public License, version 3 or (at your option) any
 later version (GPL-3.0-or-later): see [LICENSE](LICENSE). Anyone may use, share and change it; anyone who passes on a
 copy must pass it on under the same licence, with its full source. The name "Touch Panel for Lightkey" and the
-HouseLights logo belong to Sam Okun: a changed copy must use another name. The pieces it is built from are listed in
+LightUsher logo belong to Sam Okun: a changed copy must use another name. The pieces it is built from are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-Part of [HouseLights](https://houselights.theokun.com/), a free lighting app for church services.
+Part of [LightUsher](https://lightusher.com/), a free lighting app for church services.

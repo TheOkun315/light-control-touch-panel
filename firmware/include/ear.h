@@ -1,7 +1,7 @@
-// The 4" board's microphone as an ear for HouseLights' Follow the band (program 40). UNTESTED with a live band.
+// The 4" board's microphone as an ear for LightUsher's Follow the band (program 40). UNTESTED with a live band.
 //
-// HouseLights asks with "EAR:1" (again every second while it wants to hear); after five seconds without asking, the
-// panel stops listening. While listening, it works out what HouseLights needs to follow a beat, 100 times a second:
+// LightUsher asks with "EAR:1" (again every second while it wants to hear); after five seconds without asking, the
+// panel stops listening. While listening, it works out what LightUsher needs to follow a beat, 100 times a second:
 // how sharply the sound changes and how loud it is, each in half-decibel steps. Every half second it sends one line:
 //   EAR:<count>:<gain>:<200 hex digits: 50 pairs of change, loudness>
 // over USB, or posted to /api/panel/ear over Wi-Fi. No sound leaves the panel, only these numbers.
@@ -21,7 +21,7 @@
 namespace ear {
 
 constexpr uint32_t RATE = 16000;
-constexpr int HOP = RATE / 100;  // 10 ms, as HouseLights listens
+constexpr int HOP = RATE / 100;  // 10 ms, as LightUsher listens
 constexpr int BATCH = 50;        // frames a line: half a second
 constexpr uint8_t CODEC = 0x18;
 constexpr uint32_t WANT_FOR_MS = 5000;
@@ -127,7 +127,7 @@ static void listen(void *) {
   }
 }
 
-// HouseLights asked to hear (an "EAR:1" line).
+// LightUsher asked to hear (an "EAR:1" line).
 inline void want() { askedAt = millis(), askedAt = askedAt ? askedAt : 1; }
 
 // The codec's microphone side off: analog, gain stage and ADC powered down (review 9: an ear asked for once must not
@@ -195,7 +195,7 @@ inline int level() {
   return steps;
 }
 
-// The lines waiting to go to HouseLights, taken.
+// The lines waiting to go to LightUsher, taken.
 inline String take() {
   std::lock_guard<std::mutex> hold(outLock);
   String lines = out;

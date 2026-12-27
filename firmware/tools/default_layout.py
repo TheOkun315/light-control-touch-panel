@@ -1,4 +1,4 @@
-"""Before each build: makes include/default_layout.h, the buttons a panel shows before it has ever met HouseLights,
+"""Before each build: makes include/default_layout.h, the buttons a panel shows before it has ever met LightUsher,
 from helper/config.json. --output writes it elsewhere, for checks in scratch space."""
 import argparse
 import sys

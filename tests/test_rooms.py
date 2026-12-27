@@ -1,4 +1,4 @@
-"""A room panel and the hub's real program, without HouseLights, on this Mac.
+"""A room panel and the hub's real program, without LightUsher, on this Mac.
 
     python3 panel/tests/test_rooms.py        (TCP port 7703 has to be free)
 """
@@ -57,7 +57,7 @@ class ARoomWithoutTheMac(unittest.TestCase):
         panel.tell("PRESS l_00000000000000ff_1")
         self.assertEqual(panel.until("ERR:"), "ERR:l_00000000000000ff_1:No connection to the hub", "not one of this room")
         self.assertIsNone(panel.until("ERR:", 5), "every light answered in time")
-        # HouseLights is back: the hub is left alone at once, and found again when it goes.
+        # LightUsher is back: the hub is left alone at once, and found again when it goes.
         panel.tell("WANT 0")
         self.assertTrue(panel.until("#gone"))
         panel.tell(f"PRESS {button}_1")

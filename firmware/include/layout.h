@@ -1,7 +1,7 @@
 // The buttons on the screen. They come from the helper's config.json, over USB, as plain text:
 //   S <brightness 1-100> <upside down 0|1> <title>
 //   B <id> <label> <icon> <RRGGBB> <group> <OSC> <OSC when switched off> [<strip>]     (fields separated by tabs)
-// <strip> (version 8, from HouseLights): the colours the scene puts on stage, RRGGBB:percent, comma-separated.
+// <strip> (version 8, from LightUsher): the colours the scene puts on stage, RRGGBB:percent, comma-separated.
 // The panel keeps the last layout in its own memory, so it starts with the right buttons even without the Mac.
 // No Arduino code in here: preview/ and the tests use it on a Mac.
 #pragma once

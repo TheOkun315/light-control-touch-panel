@@ -58,7 +58,7 @@ int main(int argc, char **argv) {  // preview <folder> <width> <height> [layout 
   ui::pinPad(s, tr("Enter the PIN"), 2, ""), save(s, dir + "a-pin.ppm");
   ui::pinPad(s, tr("Enter the PIN"), 0, tr("Wrong PIN")), save(s, dir + "b-pin-wrong.ppm");
   ui::pinPad(s, tr("Choose a 4-digit PIN"), 0, tr("Too easy to guess. Try another")), save(s, dir + "b-pin-choose.ppm");
-  ui::pinPad(s, tr("HouseLights web remote PIN"), 0, tr("Too many wrong PINs. Wait a minute")), save(s, dir + "b-pin-house.ppm");
+  ui::pinPad(s, tr("LightUsher web remote PIN"), 0, tr("Too many wrong PINs. Wait a minute")), save(s, dir + "b-pin-house.ppm");
   ui::pinPad(s, tr("Enter it again"), 1, tr("They did not match. Try again")), save(s, dir + "b-pin-again.ppm");
   // The Mac's address by hand (program 49): begun, and whole. The middle of every key is that key.
   ui::addressKeys = true;
@@ -78,7 +78,7 @@ int main(int argc, char **argv) {  // preview <folder> <width> <height> [layout 
   else
     ui::clock(s, "10:47", "Wednesday 24 December", "Wed 24 Dec", all.title, "Worship is on", tr("Touch to unlock"));
   save(s, dir + "c-clock.ppm");
-  // Colour strips from HouseLights (version 8).
+  // Colour strips from LightUsher (version 8).
   const std::vector<std::pair<uint32_t, int>> strips[] = {
       {}, {{0x0000ff, 60}, {0xffd6a0, 40}}, {{0xffd6a0, 100}}, {{0xff0000, 50}, {0xffc5e0, 30}, {0xffd6a0, 20}}};
   for (size_t i = 0; i < all.buttons.size(); i++)

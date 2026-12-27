@@ -1,4 +1,4 @@
-// The panel's side of a room without HouseLights (include/rooms.h) on a Mac, told what to do by test_rooms.py:
+// The panel's side of a room without LightUsher (include/rooms.h) on a Mac, told what to do by test_rooms.py:
 //   KEY <key> | KEEP <address> | CALL <address> <line> | ROOM <button ids> | PRESS <button id> | WANT 0|1
 #include <CommonCrypto/CommonHMAC.h>
 #include <iostream>

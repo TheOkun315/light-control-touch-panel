@@ -1,10 +1,10 @@
 // Finding the Mac again when its address has changed (program 49). A panel keeps the address it was given with its Wi-Fi
 // settings, but a router can give the Mac another one at any time, and most panels hang on a wall.
 //
-// While nobody answers at the kept address, the panel asks the whole network, and HouseLights answers (whereis.rs):
+// While nobody answers at the kept address, the panel asks the whole network, and LightUsher answers (whereis.rs):
 //   HOUSELIGHTS?:<panel id>:<32 random hex digits>                                        UDP, port 7704
 //   HOUSELIGHTS:<web port>:<HMAC-SHA256(panel key, "mac:<those digits>:<the Mac's address>:<web port>")>
-// Only a HouseLights with this panel's key can answer, and only for the address it answers from: the panel sends the web
+// Only a LightUsher with this panel's key can answer, and only for the address it answers from: the panel sends the web
 // remote's PIN there next. Some networks do not pass a question to everyone on; then every address nearby is asked by itself.
 //
 // Plain sockets and no Arduino in here: panel/tests runs it on a Mac. step() never waits.
@@ -58,7 +58,7 @@ class Finder {
   std::function<uint32_t()> now;                                // milliseconds
   std::function<std::string()> random;                          // 32 hex digits
   std::function<std::string(const std::string &)> prove;        // HMAC-SHA256 with the panel key, in hex
-  std::function<void(const std::string &, uint16_t)> found;     // HouseLights' address and port, proven
+  std::function<void(const std::string &, uint16_t)> found;     // LightUsher's address and port, proven
 
   /** Again and again. `wanted`: nobody answers. `own`, `mask`: this panel's address and network, as numbers. */
   void step(bool wanted, const std::string &id, uint32_t own, uint32_t mask) {
@@ -71,7 +71,7 @@ class Finder {
       ask(id, INADDR_BROADCAST);
       ask(id, own | ~mask);
     }
-    // The neighbours one by one, unless HouseLights has answered (a panel with an old PIN goes on asking).
+    // The neighbours one by one, unless LightUsher has answered (a panel with an old PIN goes on asking).
     if (next < 0 && !heard && looking >= SWEEP_AFTER_MS && (!swept || now() - sweptAt >= SWEEP_AGAIN_MS)) next = 0;
     if (next < 0 || now() - oneAt < SWEEP_STEP_MS) return;
     oneAt = now();

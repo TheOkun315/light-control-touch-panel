@@ -6,7 +6,7 @@ Steps: tap:<x>:<y>, wait:<seconds>, say:<line for the panel>. The step - keeps t
 port and takes steps from standard input, one a line, printing what the panel says meanwhile (opening the port restarts a
 CYD board, so this is how to try one thing after another).
 
-HouseLights keeps a panel's USB port to itself, so quit it first. Started again while this runs, it reaches the same
+LightUsher keeps a panel's USB port to itself, so quit it first. Started again while this runs, it reaches the same
 panel over Wi-Fi: the taps are then the real thing from end to end.
 (Reading the picture back from the display does not work on the CYD boards: their display chips send only black.)
 """
@@ -27,7 +27,7 @@ class Panel:
         self.port = serial.Serial(baudrate=115200, timeout=0.05)
         self.port.port, self.port.dtr, self.port.rts = device, False, False
         self.port.open()
-        fcntl.ioctl(self.port.fileno(), termios.TIOCEXCL)  # or HouseLights would open it too, and each hear half
+        fcntl.ioctl(self.port.fileno(), termios.TIOCEXCL)  # or LightUsher would open it too, and each hear half
         self.pending, self.name = b"", device.rsplit("-", 1)[-1]
 
     def read(self):

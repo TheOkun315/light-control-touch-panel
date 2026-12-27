@@ -1,8 +1,8 @@
-// Touch panel for HouseLights (and the separate panel helper). A tap sends "BTN:<id>" over USB; the program on the
-// Mac (HouseLights, or the helper) acts on it and answers.
+// Touch panel for LightUsher (and the separate panel helper). A tap sends "BTN:<id>" over USB; the program on the
+// Mac (LightUsher, or the helper) acts on it and answers.
 //
 //   panel -> Mac   HELLO:houselights-panel:<version>:<board>:<layout hash>    every second (before program 36:
-//                  HELLO:lightkey-panel:..., which HouseLights and the helper still accept)
+//                  HELLO:lightkey-panel:..., which LightUsher and the helper still accept)
 //                  BTN:<id>
 //                  WIFI:<state>:<address>:<network>  every 2 s (version 4): off, joining, ok, no-house, wrong-pin, locked
 //                  #...                             notes for people, ignored by the helper
@@ -13,7 +13,7 @@
 //                  LEVEL:@house:<0-100>             program 46: where the house lights are set. The tile @house opens
 //                                                   a sheet of levels; a tap there sends BTN:@house=<level>
 //                  LAYOUT  S<tab>... B<tab>...  END:<hash>    new buttons (layout.h); sent when the hashes differ
-//                  NET:<network><tab><password><tab><address><tab><port><tab><PIN>   Wi-Fi to HouseLights; NET: = off.
+//                  NET:<network><tab><password><tab><address><tab><port><tab><PIN>   Wi-Fi to LightUsher; NET: = off.
 //                                                   Version 26 also lets a PIN holder repair Wi-Fi from the panel's
 //                                                   rescue AP after 2 minutes offline; on the normal LAN it needs X-Key.
 //                  PRESS:<id>                       as if that button were tapped (for tests)
@@ -22,14 +22,14 @@
 //                  TIME:<unix seconds>:<UTC offset seconds>   the Mac's clock, for the lock screen (version 7)
 //                  NAME:<name><tab><description>[<tab>house|booth]   name, description, and where it is (version 11, 13)
 //                  LOCKPIN:<4 digits>  LOCKPIN:     set the lock PIN and turn the lock on, or turn it off (version 11)
-//                  WEBPIN:<PIN>                     HouseLights' web remote PIN changed: use this one (version 11)
+//                  WEBPIN:<PIN>                     LightUsher's web remote PIN changed: use this one (version 11)
 //                  MSG:<number><tab><text>  MSG:    a message from the booth, full screen until tapped (version 47; with every
 //                                                   heartbeat, USB or Wi-Fi). The tap closes it at once and sends
 //                                                   BTN:@seen=<number>, again and again until the Mac stops sending it
 //                  FIND:1                           flash "Here" and the panel's name full screen for a few seconds,
 //                                                   so it can be told from the others on the wall (version 43; USB or
 //                                                   Wi-Fi). A touch ends it.
-//                  KEY:<32 hex digits>              HouseLights' panel key, over USB only (version 25). Over Wi-Fi, program
+//                  KEY:<32 hex digits>              LightUsher's panel key, over USB only (version 25). Over Wi-Fi, program
 //                                                   updates and the lock PIN, web PIN and place need X-Key: the HMAC-SHA256
 //                                                   (key, challenge) in hex, for a challenge from GET /challenge. The key
 //                                                   itself never goes over Wi-Fi.
@@ -38,7 +38,7 @@
 //                  append <tab>reset=task-wdt once, on the first ABOUT after a USB heartbeat (program 35);
 //                  <tab>reset=panic after a crash.
 //
-// Over Wi-Fi (version 4, not with WIFI_FALLBACK) the panel asks HouseLights' web remote every second:
+// Over Wi-Fi (version 4, not with WIFI_FALLBACK) the panel asks LightUsher's web remote every second:
 //   GET /api/panel?hash=<layout hash>&strips=1&v=<version>&board=<board>[&key=1][&rssi=<dBm>]   and   POST /api/panel/press <id>,
 //   with the PIN in X-PIN,
 // and the answers are the same lines as above. A USB link always comes first.
@@ -80,12 +80,12 @@
 #include "settings_page.h"
 #endif
 
-// Program 48: a room panel switches its lights through a building hub by itself while HouseLights does not answer (rooms.h).
+// Program 48: a room panel switches its lights through a building hub by itself while LightUsher does not answer (rooms.h).
 // Program 47: messages from the booth, full screen until tapped.
 // (46: the tile @house, how bright the house lights are, with a sheet of levels; 45: a lit Panic says "Tap to
 // undo"; 44: Blackout and Panic breathe red while on; 43: "Find this panel" and
 // the 4" panel's sound-level bar; 42: the 2.8" panel dims in a dark room; 41: Wi-Fi signal and the next cue.)
-static const char *VERSION = "50";
+static const char *VERSION = "51";
 static const uint32_t LINK_LOST_MS = 4000, ACK_TIMEOUT_MS = 1500, SENT_MS = 700, FAILED_MS = 2500;
 
 static bool loopWatchdogArmed;
@@ -137,7 +137,7 @@ static int currentPage;
 static bool upright, turned;
 // Its own name ("Booth left") and a description, so several panels can be told apart (version 11).
 static String panelName, panelAbout, panelId;
-// Where it is: "house" or "booth". HouseLights gives each its own buttons (version 13).
+// Where it is: "house" or "booth". LightUsher gives each its own buttons (version 13).
 static String panelRole = "house";
 static const size_t NAME_LENGTH = 24, ABOUT_LENGTH = 60;
 
@@ -146,13 +146,13 @@ static const size_t NAME_LENGTH = 24, ABOUT_LENGTH = 60;
 // that wakes the panel, or a brush against it, never fires anything. With the PIN lock on, the panel also starts locked.
 static bool pinLock;
 static String lockPin;  // 4 digits
-// The key HouseLights gives a panel over USB (version 25). Only HouseLights and the panel know it: unlike the web
+// The key LightUsher gives a panel over USB (version 25). Only LightUsher and the panel know it: unlike the web
 // remote's PIN, which phones know too, it is never sent to anyone over Wi-Fi except back to this panel.
 static String panelKey;
 static int lockMinutes;  // 0: never by itself
 static const int LOCK_STEPS[] = {0, 1, 2, 5, 10, 15, 30, 60};
 static const uint32_t WAKE_GUARD_MS = 2000, PIN_IDLE_MS = 30000, HOUSE_IDLE_MS = 6000;
-// House: HouseLights' web remote PIN, typed on the panel after "Wrong PIN" (version 14), 4 to 8 digits, sent with OK.
+// House: LightUsher's web remote PIN, typed on the panel after "Wrong PIN" (version 14), 4 to 8 digits, sent with OK.
 // Mac: not a PIN but the Mac's address (version 49), on the same pad.
 enum class PinFor { Unlock, Choose, Confirm, House, Mac };
 static PinFor pinFor;
@@ -167,7 +167,7 @@ static int64_t clockBase;
 static uint32_t clockAt;
 
 #if !WIFI_FALLBACK
-// Wi-Fi to HouseLights. The settings come from the Mac over USB and stay in the panel's memory.
+// Wi-Fi to LightUsher. The settings come from the Mac over USB and stay in the panel's memory.
 struct Net {
   String network, password, host, pin;
   uint16_t port = 7701;
@@ -180,11 +180,11 @@ static uint32_t applyWifiAt;
 static uint32_t joinSince, retryAt;
 // Guards `net` and the Wi-Fi task's mailboxes: the task runs on the other core.
 static std::mutex netLock;
-static volatile bool pollNow;  // ask HouseLights now, not at the next second (a new PIN, new settings)
-static bool wifiLinked;      // HouseLights answered over Wi-Fi in the last few seconds
+static volatile bool pollNow;  // ask LightUsher now, not at the next second (a new PIN, new settings)
+static bool wifiLinked;      // LightUsher answered over Wi-Fi in the last few seconds
 static uint32_t wifiAt;
 static const char *volatile wifiProblem = "no-house";  // set by the Wi-Fi task
-// A room panel without HouseLights (rooms.h). The first two are guarded by `netLock` as well.
+// A room panel without LightUsher (rooms.h). The first two are guarded by `netLock` as well.
 static std::vector<std::string> roomLights;  // empty: these are the show's buttons
 static String hubPress, hubAddress;
 static volatile bool hubWanted;  // nobody else answers
@@ -205,7 +205,7 @@ static ui::Link link() {
   return ui::Link::None;
 }
 
-// The cue GO starts next and its note (program 41: HouseLights sends "NEXT:<name>\t<note>" to a panel with GO), shown
+// The cue GO starts next and its note (program 41: LightUsher sends "NEXT:<name>\t<note>" to a panel with GO), shown
 // in place of the show's name. `nextKnown` false: no NEXT line yet, so the bar shows the show's name as before.
 static bool nextKnown;
 static std::string nextCue, nextNote;
@@ -281,13 +281,13 @@ static std::string litText() {
 static const char *pinTitle() {
   return pinFor == PinFor::Unlock   ? words::tr("Enter the PIN")
        : pinFor == PinFor::Choose   ? words::tr("Choose a 4-digit PIN")
-       : pinFor == PinFor::House    ? words::tr("HouseLights web remote PIN")
+       : pinFor == PinFor::House    ? words::tr("LightUsher web remote PIN")
                                     : words::tr("Enter it again");
 }
 
 // The 2.8" board's light sensor (an LDR on GPIO 34, beside the screen): a wall panel dims when the room goes dark, so
 // it does not glow in a darkened sanctuary (program 42). The show's brightness stays the most; in the dark the screen
-// goes down to a third of it. HouseLights can turn it off ("DIM:0"). Other boards have no sensor and never dim.
+// goes down to a third of it. LightUsher can turn it off ("DIM:0"). Other boards have no sensor and never dim.
 #if defined(BOARD_CYD28) && !defined(BOARD_CYD24)
 #define HAS_LIGHT_SENSOR 1
 #endif
@@ -321,7 +321,7 @@ static void readRoom() {
 }
 
 // The house lights' tile @house and its sheet of levels (version 46).
-static int houseAsked = -1;  // the level tapped, until HouseLights has answered; -1: none
+static int houseAsked = -1;  // the level tapped, until LightUsher has answered; -1: none
 static uint32_t houseShownAt;
 static int houseButton() {  // -1: not on this panel
   for (int i = 0; i < count(); i++)
@@ -337,7 +337,7 @@ static bool barShown() { return mode == Mode::Buttons || mode == Mode::Menu || m
 
 // A message from the booth (version 47): the whole screen, at full brightness, with a frame that flashes, whatever the
 // panel was showing, its lock included. A tap closes it at once, so it never stands between somebody and Blackout; the
-// panel then says so until HouseLights stops sending that message.
+// panel then says so until LightUsher stops sending that message.
 static const uint32_t NOTE_STEP_MS = 600, NOTE_GUARD_MS = 700, NOTE_AGAIN_MS = 1500;
 static uint32_t noteNumber, noteSeen, noteAt, noteSaidAt;
 static std::string noteText;
@@ -371,7 +371,7 @@ static void show(Mode next) {
   drawAll();
 }
 
-// "Find this panel" (version 43): FIND:1 from HouseLights flashes the whole screen between white and blue, at full
+// "Find this panel" (version 43): FIND:1 from LightUsher flashes the whole screen between white and blue, at full
 // brightness, with "Here" and the panel's name, for FIND_MS; then the screen is drawn as it was. Drawn straight onto
 // the screen at each step, so anything else drawn meanwhile (a lit button, the bar) is covered at the next step.
 static const uint32_t FIND_MS = 5000, FIND_STEP_MS = 350;
@@ -638,7 +638,7 @@ static void setNet(const std::string &rest) {
   Serial.println(net.on() ? "#wifi saved" : "#wifi off");
 }
 
-// HouseLights' web remote PIN changed; HouseLights tells the panel before it starts asking for the new one.
+// LightUsher's web remote PIN changed; LightUsher tells the panel before it starts asking for the new one.
 static void setHousePin(const String &pin) {
   feedLoopWatchdog();
   Preferences prefs;
@@ -653,11 +653,11 @@ static void setHousePin(const String &pin) {
     net.pin = pin;
   }
   pollNow = true;
-  Serial.println("#HouseLights PIN saved");
+  Serial.println("#LightUsher PIN saved");
 }
 
-// HouseLights is at this address now: found on the network (mac.h) or typed on the panel. The rest stays as it is.
-// One that was found is kept in the panel's memory only once HouseLights answers there (keepMac).
+// LightUsher is at this address now: found on the network (mac.h) or typed on the panel. The rest stays as it is.
+// One that was found is kept in the panel's memory only once LightUsher answers there (keepMac).
 static bool macToKeep;
 
 static void keepMac() {
@@ -675,7 +675,7 @@ static void keepMac() {
 }
 
 static void setMac(const String &host, uint16_t port, bool typed) {
-  // Known already. Not asked at once: with a wrong PIN every ask counts as a try, and HouseLights says this again and again.
+  // Known already. Not asked at once: with a wrong PIN every ask counts as a try, and LightUsher says this again and again.
   if (host == net.host && port == net.port) return;
   {
     std::lock_guard<std::mutex> hold(netLock);
@@ -687,15 +687,15 @@ static void setMac(const String &host, uint16_t port, bool typed) {
   Serial.printf("#mac at %s:%u\n", host.c_str(), port);
 }
 
-// Talking to HouseLights over Wi-Fi runs in a task of its own on the other core (version 15): a request can take a
+// Talking to LightUsher over Wi-Fi runs in a task of its own on the other core (version 15): a request can take a
 // second or more, and the touch loop must never wait for it, or taps on the buttons and the PIN pad get lost.
-// The touch loop leaves what to ask in `nextPoll` and taps in `pressQueue`; the task leaves HouseLights' answers in
+// The touch loop leaves what to ask in `nextPoll` and taps in `pressQueue`; the task leaves LightUsher's answers in
 // `inbox`, which the touch loop reads like lines from USB.
 static String inbox, pressQueue, nextPoll;
 static volatile bool usbLinked;  // linked, for the task: USB comes first, so it does not ask then
 
 // One request; its answer goes to the inbox. Runs in the Wi-Fi task.
-static bool askHouseLights(const String &path, const String &body, bool post) {
+static bool askLightUsher(const String &path, const String &body, bool post) {
   String host, pin;
   uint16_t port;
   {
@@ -729,7 +729,7 @@ static void wifiTask(void *) {
       std::lock_guard<std::mutex> hold(netLock);
       online = online && net.on();
       press = pressQueue, pressQueue = "";
-      // After a wrong PIN, ask only now and then: every ask counts as a wrong try, and HouseLights shuts a device
+      // After a wrong PIN, ask only now and then: every ask counts as a wrong try, and LightUsher shuts a device
       // out for a minute after five. A new PIN typed on the panel asks at once.
       bool refused = !strcmp(wifiProblem, "wrong-pin") || !strcmp(wifiProblem, "locked");
       uint32_t every = refused ? 20000 : 1000;
@@ -744,22 +744,22 @@ static void wifiTask(void *) {
       continue;
     }
 #if PANEL_EAR
-    // A press, then a poll that is due, then the ear: the poll keeps the panel known to HouseLights, which is what keeps
-    // HouseLights asking for the ear at all (review 9).
+    // A press, then a poll that is due, then the ear: the poll keeps the panel known to LightUsher, which is what keeps
+    // LightUsher asking for the ear at all (review 9).
     String heard = usbLinked || press.length() || path.length() ? String() : ear::take();
 #else
     String heard;
 #endif
     if (press.length()) {
-      if (!askHouseLights("/api/panel/press", press, true)) {
+      if (!askLightUsher("/api/panel/press", press, true)) {
         std::lock_guard<std::mutex> hold(netLock);
-        inbox += "ERR:" + press + ":HouseLights did not answer\n";
+        inbox += "ERR:" + press + ":LightUsher did not answer\n";
       }
     } else if (path.length()) {
       pollNow = false, lastPoll = millis();
-      askHouseLights(path, "", false);
+      askLightUsher(path, "", false);
     } else if (heard.length()) {
-      askHouseLights("/api/panel/ear", heard, true);
+      askLightUsher("/api/panel/ear", heard, true);
     } else {
       vTaskDelay(pdMS_TO_TICKS(20));
     }
@@ -829,7 +829,7 @@ static void hubTask(void *) {
   }
 }
 
-// In the touch loop: nobody at the kept address for a few seconds, so ask the network where HouseLights is.
+// In the touch loop: nobody at the kept address for a few seconds, so ask the network where LightUsher is.
 static void serviceFinder() {
   static mac::Finder finder;
   static uint32_t alone;
@@ -844,7 +844,7 @@ static void serviceFinder() {
   finder.step(panelKey.length() && millis() - alone > 4000, panelId.c_str(), ntohl((uint32_t)WiFi.localIP()), ntohl((uint32_t)WiFi.subnetMask()));
 }
 
-// In the touch loop: a room panel looks for a hub once HouseLights has been gone for a few seconds.
+// In the touch loop: a room panel looks for a hub once LightUsher has been gone for a few seconds.
 static void serviceHub() {
   static uint32_t alone;
   static bool started;
@@ -859,7 +859,7 @@ static void serviceHub() {
   if (hubWanted && !started) started = xTaskCreatePinnedToCore(hubTask, "hub", 6144, nullptr, 1, nullptr, 0) == pdPASS;
 }
 
-// In the touch loop: what to ask next, HouseLights' answers, and a wrong PIN on the screen.
+// In the touch loop: what to ask next, LightUsher's answers, and a wrong PIN on the screen.
 static void pollWifi() {
   usbLinked = linked;
   static uint32_t lastPath;
@@ -881,7 +881,7 @@ static void pollWifi() {
     path += "&role=" + panelRole;
     if (canUpdate()) path += "&ota=1";
     if (panelKey.length()) path += "&key=1";
-    // How well it hears the network (program 41), so HouseLights can tell a weak spot from a failing panel.
+    // How well it hears the network (program 41), so LightUsher can tell a weak spot from a failing panel.
     if (WiFi.status() == WL_CONNECTED) path += "&rssi=" + String(WiFi.RSSI());
     std::lock_guard<std::mutex> hold(netLock);
     nextPoll = path;
@@ -904,7 +904,7 @@ static void pollWifi() {
   static const char *shown;
   if (!linked && (!strcmp(wifiProblem, "wrong-pin") || !strcmp(wifiProblem, "locked"))) {
     if (shown != wifiProblem || millis() - errorAt > FAILED_MS - 200) {
-      error = !strcmp(wifiProblem, "wrong-pin") ? words::tr("Wrong HouseLights PIN: tap here") : words::tr("Too many wrong PINs, waiting");
+      error = !strcmp(wifiProblem, "wrong-pin") ? words::tr("Wrong LightUsher PIN: tap here") : words::tr("Too many wrong PINs, waiting");
       errorAt = millis(), shown = wifiProblem;
       headerDirty = true;
     }
@@ -932,8 +932,8 @@ static void keepJoining() {
   if (!rescueOpen && millis() - joinSince >= 120000) {
     // An SSID has at most 32 bytes. Use the ID when the name would not fit.
     String label = panelName.length() && panelName.length() <= 14 ? panelName : panelId;
-    rescueSsid = String("HouseLights panel ") + label;
-    if (rescueSsid.length() > 32) rescueSsid = String("HouseLights panel ") + panelId.substring(0, 14);
+    rescueSsid = String("LightUsher panel ") + label;
+    if (rescueSsid.length() > 32) rescueSsid = String("LightUsher panel ") + panelId.substring(0, 14);
     feedLoopWatchdog();
     WiFi.mode(WIFI_AP_STA);
     feedLoopWatchdog();
@@ -967,7 +967,7 @@ static void reportWifi() {
 }
 #endif
 
-// The message `noteSeen` was tapped; HouseLights stops sending it once it has heard this.
+// The message `noteSeen` was tapped; LightUsher stops sending it once it has heard this.
 static void sayNoteSeen() {
   std::string id = "@seen=" + std::to_string(noteSeen);
 #if !WIFI_FALLBACK
@@ -1037,7 +1037,7 @@ static void closeHouse() {
   if (houseAsked >= 0) setLook(houseButton(), ui::Look::Pressed);  // still on its way: the tile says how it ends
 }
 
-// Where the house lights are set now, from HouseLights: the tile's number and its strip, and the sheet if it is open.
+// Where the house lights are set now, from LightUsher: the tile's number and its strip, and the sheet if it is open.
 static void setHouse(int level) {
   int i = houseButton();
   level = std::max(0, std::min(100, level));
@@ -1048,7 +1048,7 @@ static void setHouse(int level) {
   if (mode == Mode::Buttons && i / ui::pageSize() == currentPage) ui::button(lcd, layout, i, looks[i], lit[i], currentPage);
 }
 
-// The panel's own words in HouseLights' language, "en" or "es" (version 37), kept for the next start-up.
+// The panel's own words in LightUsher's language, "en" or "es" (version 37), kept for the next start-up.
 static void setLanguage(const std::string &code) {
   bool spanish = code == "es";
   if (spanish == words::spanish()) return;
@@ -1133,7 +1133,7 @@ static void onLine(const std::string &line, bool fromWifi) {
     return;
   }
   if (kind == "HUB" && fromWifi) {
-    if (linked || wifiLinked) return;  // HouseLights is back, and answers now
+    if (linked || wifiLinked) return;  // LightUsher is back, and answers now
     if (!hubLinked) headerDirty = true, Serial.println("#hub: linked");
     hubLinked = true, hubAt = millis();
     return;
@@ -1367,7 +1367,7 @@ static void saveLook() {
 }
 
 // The same digit over and over (0000), counting up or down (1234, 4321, 7890), or a shorter run repeated (1212):
-// refused as a new lock PIN (version 12), as HouseLights does.
+// refused as a new lock PIN (version 12), as LightUsher does.
 static bool easyPin(const std::string &pin) {
   int n = pin.size();
   if (n < 2) return false;
@@ -1539,7 +1539,7 @@ static void tap(int x, int y) {
   switch (s) {
     case ui::MENU_SETTINGS: return show(Mode::Settings);
     case ui::MENU_LOCK: return show(Mode::Clock);
-    // HouseLights' web remote PIN, typed here at any time (version 16), not only after "Wrong PIN".
+    // LightUsher's web remote PIN, typed here at any time (version 16), not only after "Wrong PIN".
     case ui::MENU_PIN: return startPin(PinFor::House);
     case ui::MENU_MAC: return startMac();
     case ui::MENU_CLOSE:
@@ -1584,7 +1584,7 @@ static void swipeUp() {
 
 #if !WIFI_FALLBACK
 // The settings page at the panel's Wi-Fi address (settings_page.h). GET /settings reads them, POST changes them; both
-// need the PIN of HouseLights' web remote in X-PIN. Five wrong PINs lock it for a minute.
+// need the PIN of LightUsher's web remote in X-PIN. Five wrong PINs lock it for a minute.
 static WebServer page(80);
 static bool pageStarted;
 static uint32_t lockedUntil;
@@ -1606,7 +1606,7 @@ static bool pinOk() {
   }
   lockedUntil = 0;
   if (net.pin.isEmpty()) {
-    page.send(403, "text/plain", "Choose a PIN for the web remote in HouseLights, then set up the panel's Wi-Fi again.");
+    page.send(403, "text/plain", "Choose a PIN for the web remote in LightUsher, then set up the panel's Wi-Fi again.");
     return false;
   }
   if (page.header("X-PIN") == net.pin) return wrongPins = 0, true;
@@ -1616,8 +1616,8 @@ static bool pinOk() {
 }
 
 // Program updates and the settings that guard the panel (its lock PIN, the web PIN it uses, where it is) also need the
-// key HouseLights gave it over USB (version 25), so knowing the web remote's PIN is not enough to change them.
-// HouseLights proves it has the key without sending it: it asks for a challenge (random, for one use, within a minute)
+// key LightUsher gave it over USB (version 25), so knowing the web remote's PIN is not enough to change them.
+// LightUsher proves it has the key without sending it: it asks for a challenge (random, for one use, within a minute)
 // and answers with HMAC-SHA256(key, challenge). Someone with only the PIN who pretends to be a panel never learns it.
 static String challenge;
 static uint32_t challengeAt;
@@ -1652,11 +1652,11 @@ static KeyCheck checkKey() {
 static bool keyAnswer(KeyCheck result) {
   if (result == KeyCheck::Ok) return wrongPins = 0, true;
   if (result == KeyCheck::NoKey) {
-    page.send(403, "text/plain", "Plug this panel into HouseLights by USB once; after that HouseLights can change this over Wi-Fi");
+    page.send(403, "text/plain", "Plug this panel into LightUsher by USB once; after that LightUsher can change this over Wi-Fi");
     return false;
   }
   if (++wrongPins >= 5) wrongPins = 0, lockedUntil = millis() + 60000;
-  page.send(401, "text/plain", "Only HouseLights can change that: use Remote, Touch panels, or the panel's own Settings");
+  page.send(401, "text/plain", "Only LightUsher can change that: use Remote, Touch panels, or the panel's own Settings");
   return false;
 }
 
@@ -1927,7 +1927,7 @@ static void readTouch() {
   held = true, downAt = millis(), startX = lastX = x, startY = lastY = y, readings = 3, swiped = pendingTap = false;
   if (mode == Mode::Buttons && y < ui::headerH()) {
 #if !WIFI_FALLBACK
-    // HouseLights refused the PIN the panel has: a tap on the red bar asks for the right one.
+    // LightUsher refused the PIN the panel has: a tap on the red bar asks for the right one.
     if (!linked && (!strcmp(wifiProblem, "wrong-pin") || !strcmp(wifiProblem, "locked"))) return startPin(PinFor::House);
 #endif
     onBar = true;  // a hold here opens the menu; a short touch does nothing
@@ -1937,7 +1937,7 @@ static void readTouch() {
   else tap(x, y);
 }
 
-// On power-up only: the app's spotlight, "HouseLights", and this panel's name and version, faded in while the panel
+// On power-up only: the app's spotlight, "LightUsher", and this panel's name and version, faded in while the panel
 // starts (version 23). It is on screen for about a second, never when waking from the lock screen.
 static uint32_t splashAt;
 
@@ -1953,7 +1953,7 @@ static void splash() {
   lcd.setFont(&ui::fTitle);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(ui::rgb(ui::TEXT));
-  lcd.drawString("HouseLights", ui::W / 2, y + size + (ui::big() ? 14 : 8));
+  lcd.drawString("LightUsher", ui::W / 2, y + size + (ui::big() ? 14 : 8));
   lcd.setFont(&ui::fSmall);
   lcd.setTextColor(ui::rgb(ui::MUTED));
   String line = (panelName.length() ? panelName + ", " : String("")) + "version " + VERSION;

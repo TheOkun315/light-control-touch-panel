@@ -1,6 +1,6 @@
-"""A panel looking for the Mac after its address changed, against a stand-in for HouseLights, on this Mac.
+"""A panel looking for the Mac after its address changed, against a stand-in for LightUsher, on this Mac.
 
-    python3 panel/tests/test_mac.py        (needs 127.0.0.1's UDP port 7704, which a stand-in can share with HouseLights)
+    python3 panel/tests/test_mac.py        (needs 127.0.0.1's UDP port 7704, which a stand-in can share with LightUsher)
 """
 import contextlib, hashlib, hmac, os, socket, subprocess, tempfile, time, unittest
 
@@ -71,7 +71,7 @@ class LookingForTheMac(unittest.TestCase):
         number, panel = self.asked()
         lies = [
             "", "HOUSELIGHTS:", "HOUSELIGHTS:7701", "HOUSELIGHTS:7701:", f"HOUSELIGHTS::{'0' * 64}", "x" * 200,
-            answer(number, key="f" * 32),                       # another HouseLights
+            answer(number, key="f" * 32),                       # another LightUsher
             answer("0" * 32),                                   # an answer from before
             answer(number, here="127.0.0.5"),                   # the real one, passed on from somewhere else
             answer(number).replace(":7701:", ":7702:"),         # the port changed on the way
