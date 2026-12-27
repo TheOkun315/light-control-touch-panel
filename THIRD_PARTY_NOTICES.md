@@ -1,6 +1,6 @@
 # Third-party notices
 
-Touch Panel for Lightkey is free software under the GNU GPL v3 or later (see `LICENSE`). It is built from the
+Light Control Touch Panel is free software under the GNU GPL v3 or later (see `LICENSE`). It is built from the
 open-source work below, each under its own licence.
 
 ## The helper (`helper/`)

@@ -1,14 +1,27 @@
-# Touch Panel for Lightkey
+# Light Control Touch Panel
 
-A small touch screen with big buttons that runs [Lightkey](https://lightkeyapp.com) from the wall, the sound booth or a
-music stand. Tap **Walk-in**, **Worship** or **Blackout** and Lightkey changes the lights while ProPresenter (or anything
-else) stays in front on the Mac. Made for church volunteers who need a few clear buttons, not a lighting console.
+A small touch screen with big buttons that runs your house and stage light control software from the wall, the sound booth
+or a music stand. Tap **Walk-in**, **Worship** or **Blackout** and the lights change while ProPresenter (or anything else)
+stays in front on the Mac. Made for church volunteers who need a few clear buttons, not a lighting console.
 
 ![The 4-inch panel](pictures/screens-4inch.png)
 
-It works with a USB cable, or **over Wi-Fi** (new, UNTESTED with a real panel yet). Lightkey is a trademark of Monospace
-GmbH; this project is independent and not affiliated with them. Lightkey listens to OSC, so the panel works with any
-other app that does too.
+## Which apps it works with
+
+| App on the Mac | How the panel connects | USB | Wi-Fi |
+|---|---|---|---|
+| [LightUsher](https://lightusher.com/) | straight to the app, which also fills the buttons; no helper | yes | yes |
+| [Lightkey](https://lightkeyapp.com) | through the small helper in this project | yes | built, UNTESTED with a real panel |
+| Other apps that take OSC messages on this Mac | through the helper; you write each button's message | UNTESTED | UNTESTED |
+
+All use the same panel program, so a panel can move from one app to another without being flashed again. Only one app at a
+time can have a USB panel. With the helper and LightUsher on the same Mac, LightUsher (0.85.0 or later) stops the helper
+while it is open and starts it again when it quits.
+
+This project was called Touch Panel for Lightkey until 27 December 2026. The steps below are for Lightkey; for LightUsher you
+need only step 1, or its own **Remote** screen. For another app, set `lightkey_port` in `config.json` to the port it listens
+on (the setting kept its first name) and write its OSC messages in step 4. Lightkey is a trademark of Monospace GmbH; this
+project is independent and not affiliated with them.
 
 ## What you need
 
@@ -24,7 +37,7 @@ other app that does too.
   | Where to buy | [Amazon](https://www.amazon.com/dp/B0H9S4LQKG) | [Amazon](https://www.amazon.com/gp/product/B0CLR7MQ91) | search for ESP32-2432S024R |
 
   A charge-only cable is the most common reason a panel does not show up: try another cable first.
-- A Mac with Lightkey, and Python 3 (from [python.org](https://www.python.org/downloads/macos/) if the Mac has none).
+- A Mac with one of the apps above, and Python 3 (from [python.org](https://www.python.org/downloads/macos/) if the Mac has none).
 
 ## 1. Put the program on the panel
 
@@ -192,6 +205,6 @@ password.
 
 Copyright (C) 2026 Sam Okun. Free software under the GNU General Public License, version 3 or (at your option) any
 later version (GPL-3.0-or-later): see [LICENSE](LICENSE). Anyone may use, share and change it; anyone who passes on a
-copy must pass it on under the same licence, with its full source. The name "Touch Panel for Lightkey" and the
+copy must pass it on under the same licence, with its full source. The name "Light Control Touch Panel" and the
 LightUsher logo belong to Sam Okun: a changed copy must use another name. The pieces it is built from are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
