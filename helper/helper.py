@@ -19,6 +19,7 @@ import getpass
 import json
 import logging
 import logging.handlers
+import os
 import re
 import socket
 import subprocess
@@ -58,6 +59,7 @@ WIFI_REQUEST_LIFE = 120.0  # Wi-Fi settings waiting for a plugged-in panel are d
 WIFI_CLIENTS = 16       # Wi-Fi requests answered at once; more are closed straight away (a real church has a few panels)
 
 log = logging.getLogger("helper")
+PANELS_NOW, WIFI_NOW = {}, {}  # the boards connected by USB, and when each on Wi-Fi was last heard
 
 
 class ConfigError(Exception):
@@ -590,7 +592,7 @@ class WifiPanels(threading.Thread):
         with self.lock:
             if address not in self.seen or time.monotonic() - self.seen[address] > PANEL_LOST:
                 log.info("panel on Wi-Fi: %s at %s (version %s)", board or "a panel", address, version or "?")
-            self.seen[address] = time.monotonic()
+            self.seen[address] = WIFI_NOW[address] = time.monotonic()
 
 
 # ---------------------------------------------------------------- the panel
@@ -619,6 +621,8 @@ class Panel(threading.Thread):
                 self.talk(port)
         except (OSError, serial.SerialException) as e:
             self.problem = str(e)
+        finally:
+            PANELS_NOW.pop(self.device, None)
 
     def talk(self, port):
         opened = heard = time.monotonic()
@@ -642,6 +646,7 @@ class Panel(threading.Thread):
                     version, board, layout_hash = (line[len(HELLO):].split(":") + ["", "", ""])[:3]
                     if not self.is_panel:
                         self.is_panel = True
+                        PANELS_NOW[self.device] = board
                         log.info("panel connected: %s on %s (version %s)", board, self.device, version)
                     self.config.refresh()
                     if layout_hash != self.config.layout_hash and now - layout_sent_at > 3:
@@ -725,6 +730,7 @@ def main():
     ap.add_argument("--ports", action="store_true", help="show the USB serial devices")
     ap.add_argument("--wifi", action="store_true", help="give the plugged-in panels the Wi-Fi network")
     ap.add_argument("--wifi-off", action="store_true", help="make the plugged-in panels forget the Wi-Fi network")
+    ap.add_argument("--app", action="store_true", help="for the Mac app: say every second what is going on, and end with it")
     args = ap.parse_args()
 
     if args.ports:
@@ -771,10 +777,37 @@ def main():
     watch = LightkeyWatch(config, buttons)
     watch.start()
     WifiPanels(config, buttons, watch).start()
+    if args.app:
+        TellTheApp(config, buttons, watch).start()
     try:
         run_panels(config, buttons, watch, WifiRequest(args.config))
     except KeyboardInterrupt:
         return 0
+
+
+class TellTheApp(threading.Thread):
+    """With --app, for the Mac app that started this: a line of JSON a second on what is going on. Ends the helper when the app is
+    gone, however it ended, so no helper is left holding the panels."""
+
+    def __init__(self, config, buttons, watch):
+        super().__init__(daemon=True, name="app")
+        self.config, self.buttons, self.watch, self.parent = config, buttons, watch, os.getppid()
+
+    def words(self):
+        c = self.config
+        return {"lightkey": self.watch.up, "panels": sorted(list(PANELS_NOW.values())), "wifi": len([t for t in list(WIFI_NOW.values()) if time.monotonic() - t < PANEL_LOST]),
+                "project": str(c.project or ""), "problem": c.project_problem or "", "lit": sorted(self.buttons.lit()),
+                "buttons": [{"id": b["id"], "label": b["label"], "color": b["color"]} for b in c.buttons.values()]}
+
+    def run(self):
+        while os.getppid() == self.parent:
+            try:
+                self.config.refresh()  # also when no panel is in to ask for it
+                print(json.dumps(self.words()), flush=True)
+            except (OSError, ValueError):
+                break
+            time.sleep(1)
+        os._exit(0)
 
 
 def this_macs_address():

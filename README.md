@@ -15,7 +15,7 @@ stays in front on the Mac. Made for church volunteers who need a few clear butto
 | Other apps that take OSC messages on this Mac | through the helper; you write each button's message | UNTESTED | UNTESTED |
 
 **What updates by itself:** with LightUsher, the buttons and which scene is on. With Lightkey, the buttons can follow the project
-that is open (`install.sh --lightkey`, step 2; new, UNTESTED with a running Lightkey), but not which cue is on: the panel lights up the
+that you choose in the app (step 2; new, UNTESTED with a running Lightkey), but not which cue is on: the panel lights up the
 button that was last tapped on a panel. With other apps, nothing: you write the list of buttons.
 
 All use the same panel program, so a panel can move from one app to another without being flashed again. Only one app at a
@@ -55,9 +55,20 @@ It finds the board by itself and takes about a minute; the first time it also fe
 For the 2.4" board add `--2.4`. A 2.8" with a garbled picture is from a batch with another display chip: run it again
 with `--ili9341`.
 
-## 2. Install the helper
+## 2. The app, or the helper without a window
 
-The helper is a small program with no window that starts at login and passes the panel's taps to Lightkey.
+**The app (new; UNTESTED with a running Lightkey):** opened beside Lightkey when you use the panels, closed the rest of the time.
+
+```bash
+bash app/install.sh
+```
+
+It puts **Light Control Touch Panel** in Applications (macOS 13 or later, Apple and Intel). Open it, choose the project that is open in
+Lightkey, or one from the list of recent ones, and the panel's buttons are the cues on that project's Live page. They follow the project
+when it is saved. Closing the window leaves the panels working; quitting the app stops them. If the helper below was installed, the app
+takes its place and keeps its settings. While LightUsher is open the app lets it have the panels.
+
+**The helper without a window** starts at login and is always there:
 
 ```bash
 bash helper/install.sh --lightkey
@@ -84,12 +95,12 @@ Also in Lightkey, set up the Live view:
 
 ## 4. Choose your buttons
 
-**From Lightkey, by themselves.** `"buttons": "lightkey"` in `config.json` (what `install.sh --lightkey` writes there):
+**From Lightkey, by themselves.** `"buttons": "lightkey"` in `config.json` (the app and `install.sh --lightkey` write it there):
 
 - The helper only reads the project file. A change in Lightkey reaches the panel a few seconds after Lightkey has **saved** the project.
 - Buttons that touch in Lightkey replace each other. One that stands alone goes on with the first tap and off with the second.
 - The panel holds 12. With more cues, name some to leave out: `"leave_out": ["Start", "Fog"]`. The log names those without room.
-- Lightkey does not say which project is open. The helper takes the one Lightkey has open, else the one opened or saved last. If it picks
+- Lightkey does not say which project is open. In the app you choose it; the helper without a window takes the one Lightkey has open, else the one opened or saved last. If it picks
   the wrong one, give the file: `"lightkey_project": "~/Documents/Weekly.lightkeyproj"`.
 - `python3 "$HOME/Library/Application Support/LightkeyPanel/helper.py" --check` says which project it uses. If macOS asks whether
   Python may read a folder, allow it.
@@ -214,6 +225,7 @@ password.
 - `firmware/` is the panel program (PlatformIO; `bash flash.sh --build` builds and flashes it). Start with [HARDWARE.md](HARDWARE.md).
 - `helper/helper.py` speaks to panels over USB (lines such as `BTN:<id>`, `ACK:<id>`, `LAYOUT…END:<hash>`; see the top
   of `firmware/src/main.cpp`) and over Wi-Fi (`GET /api/panel`, `POST /api/panel/press`, with the PIN in `X-PIN`).
+- `app/` is the Mac app around the helper: one Swift file; `bash app/build.sh` makes `LightControlTouchPanel.zip`.
 - `python3 tests/test_panel.py` runs the helper against a pretend panel and a pretend Lightkey.
 - `python3 helper/fake_lightkey.py` prints incoming OSC when Lightkey is not installed.
 - `firmware/preview/render.sh` draws the real screens on the Mac. `firmware/tools/make_fonts.py` makes the fonts and
