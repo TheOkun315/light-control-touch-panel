@@ -1,4 +1,4 @@
-// The two boards this runs on. Every pin below is proven on the real boards (see HARDWARE.md).
+// Board profiles. E32R40T is vendor-documented, pending real-board validation; see HARDWARE.md.
 #pragma once
 #include <Arduino.h>
 #define LGFX_USE_V1
@@ -104,6 +104,70 @@ static bool touchRead(int &x, int &y, int &rawA, int &rawB) {
   return true;
 }
 
+#elif defined(BOARD_E32R40T)  // -------------------------- LCDwiki E32R40T, ESP32-32E, 480x320, no PSRAM
+#define BOARD_NAME "e32r40t"
+static const int SCREEN_W = 480, SCREEN_H = 320;
+// Pins: LCDwiki's E32R40T Arduino Demo Instructions, pp. 3-5 (links in HARDWARE.md).
+// Colours as in the maker's own start-up list (lcdwiki.com/res/E32R40T/ST7796_Init.txt): not inverted, blue first. UNTESTED on a board.
+#ifndef DISPLAY_INVERT
+#define DISPLAY_INVERT 0
+#endif
+#ifndef DISPLAY_SWAP_RED_BLUE
+#define DISPLAY_SWAP_RED_BLUE 0
+#endif
+// Worked out, not measured: look at all four corners on the first real board (TOUCHLOG:1).
+// LCDwiki's rotation-1 example is {252,3653,243,3485,7}: offsets, spans, both axes reversed.
+// LovyanGFX samples 0xD0 as y and 0x90 as x, opposite TFT_eSPI's raw field names.
+static const int TOUCH_LEFT = 3905, TOUCH_RIGHT = 252, TOUCH_TOP = 3728, TOUCH_BOTTOM = 243;
+
+class Display : public lgfx::LGFX_Device {
+  lgfx::Panel_ST7796 panel;
+  lgfx::Bus_SPI bus;
+  lgfx::Touch_XPT2046 touch;
+  lgfx::Light_PWM light;
+ public:
+  Display() {
+    auto b = bus.config();
+    b.spi_host = HSPI_HOST, b.spi_mode = 0, b.freq_write = 40000000, b.freq_read = 16000000;
+    b.pin_sclk = 14, b.pin_mosi = 13, b.pin_miso = 12, b.pin_dc = 2;
+    bus.config(b);
+    panel.setBus(&bus);
+    auto p = panel.config();
+    p.pin_cs = 15, p.pin_rst = -1;  // LCD reset is wired to ESP32 EN, not a GPIO
+    p.panel_width = 320, p.panel_height = 480;
+    p.readable = false, p.invert = DISPLAY_INVERT, p.rgb_order = DISPLAY_SWAP_RED_BLUE, p.bus_shared = true;
+    panel.config(p);
+    auto l = light.config();
+    l.pin_bl = 27, l.invert = false, l.freq = 5000, l.pwm_channel = 7;
+    light.config(l);
+    panel.setLight(&light);
+    auto t = touch.config();
+    t.x_min = 0, t.x_max = 4095, t.y_min = 0, t.y_max = 4095;
+    t.spi_host = HSPI_HOST, t.bus_shared = true, t.freq = 1000000;
+    t.pin_sclk = 14, t.pin_mosi = 13, t.pin_miso = 12, t.pin_cs = 33, t.pin_int = 36;
+    touch.config(t);
+    panel.setTouch(&touch);
+    setPanel(&panel);
+  }
+};
+static Display lcd;
+static void boardBegin() {
+  // Common-anode RGB (red is 22, NOT CYD28's 4); amplifier enable is active-low on 4.
+  for (int pin : {22, 16, 17, 4, 5, 15, 33}) {
+    digitalWrite(pin, HIGH);
+    pinMode(pin, OUTPUT);
+  }  // SD, display and touch chip selects start deselected; SD/audio are otherwise unused.
+  lcd.init();
+}
+static bool touchRead(int &x, int &y, int &rawA, int &rawB) {
+  lgfx::touch_point_t tp;
+  if (lcd.getTouchRaw(&tp, 1) <= 0) return false;
+  rawA = tp.x, rawB = tp.y;
+  x = constrain(map(rawA, TOUCH_LEFT, TOUCH_RIGHT, 0, SCREEN_W - 1), 0, SCREEN_W - 1);
+  y = constrain(map(rawB, TOUCH_TOP, TOUCH_BOTTOM, 0, SCREEN_H - 1), 0, SCREEN_H - 1);
+  return true;
+}
+
 #elif defined(BOARD_ES3C40P)  // ------------------------------------- 4" ES3C40P (ESP32-S3), 480x320, capacitive touch
 #include <Wire.h>
 #define BOARD_NAME "es3c40p"
@@ -159,5 +223,5 @@ static bool touchRead(int &x, int &y, int &rawA, int &rawB) {
 }
 
 #else
-#error "Pick a board: build with -e cyd28 or -e es3c40p"
+#error "Pick a board: cyd28, cyd28-ili9341, cyd24, e32r40t or es3c40p"
 #endif

@@ -1,10 +1,11 @@
 #!/bin/bash
 # Puts the panel program on the touch screen that is plugged in. It finds out by itself whether it is the 4" or a
-# 2.8"/2.4" board (those two share a USB chip: add --2.4 for the 2.4").
+# 2.8"/2.4" board (those two and the 4" ESP32-32E share a USB chip: add --2.4 or --4-32e for those).
 #
 #   bash flash.sh            the ready-made program from prebuilt/ (about a minute)
 #   bash flash.sh --2.8      only the 2.8" panel, when both are plugged in (--4 for the 4")
 #   bash flash.sh --2.4      the 2.4" panel (ESP32-2432S024R)
+#   bash flash.sh --4-32e    the 4" panel with an ESP32-32E (LCDwiki E32R40T; --4 is the ESP32-S3 one)
 #   bash flash.sh --port /dev/cu.usbserial-120   only the panel on that port, when several are plugged in
 #   bash flash.sh --build    build it from firmware/ first (after changing the code; needs PlatformIO)
 #   bash flash.sh --wipe     also erase everything else on the board first (saved buttons, old Wi-Fi passwords)
@@ -14,7 +15,7 @@
 # Button names, colors and messages do NOT need this: the program on the Mac sends them.
 set -euo pipefail
 cd "$(dirname "$0")"
-BUILD="" WIPE="" KEEP="" VARIANT="" ONLY="inch panel" SMALL="" WANT="" NEXT=""
+BUILD="" WIPE="" KEEP="" VARIANT="" ONLY="inch panel" SMALL="" WIDE="" WANT="" NEXT=""
 for a in "$@"; do
   if [ -n "$NEXT" ]; then WANT="$a" NEXT=""; continue; fi
   case "$a" in
@@ -22,12 +23,13 @@ for a in "$@"; do
     --2.8) ONLY="2.8-inch panel" ;;
     --2.4) ONLY="2.8-inch panel" SMALL=1 ;;  # the 2.4" has the same USB chip as the 2.8"
     --4) ONLY="4-inch panel" ;;
+    --4-32e) ONLY="2.8-inch panel" WIDE=1 ;;  # the 4" with an ESP32-32E has that USB chip too
     --build) BUILD=1 ;;
     --wipe) WIPE=1 ;;
     --keep) KEEP=1 ;;
     --ili9341) VARIANT=-ili9341 ;;  # a 2.8" from a batch with the other display chip (garbled picture)
     --wifi) VARIANT=-wifi BUILD=1 ;;
-    *) sed -n '2,14p' "$0"; exit 1 ;;
+    *) sed -n '2,15p' "$0"; exit 1 ;;
   esac
 done
 [ -z "$NEXT" ] || { echo "--port needs a port after it, such as /dev/cu.usbserial-120."; exit 1; }
@@ -49,14 +51,14 @@ elif [ "$COUNT" -gt 1 ]; then
 fi
 PORT="${FOUND%% *}"
 case "$FOUND" in
-  *CH340*) BOARD=cyd28 CHIP=esp32 BAUD=115200; [ -z "$SMALL" ] || BOARD=cyd24 ;;
+  *CH340*) BOARD=cyd28 CHIP=esp32 BAUD=115200; [ -z "$SMALL" ] || BOARD=cyd24; [ -z "$WIDE" ] || BOARD=e32r40t ;;
   *) BOARD=es3c40p CHIP=esp32s3 BAUD=921600 ;;
 esac
 # A board already running a panel program says which board it is: trust that over the guess, so a 2.4" panel does not
 # get the 2.8" program (a dark screen) just because --2.4 was left off. Only when no board option was given; if the
 # port is busy or the board is silent, the guess stands.
 # With --port, and no board named, it has to say so: other things have the same USB chips (review 80).
-if [ "$VARIANT" != -ili9341 ] && [ -z "$SMALL" ] && [ "$ONLY" = "inch panel" ] && { [ "$BOARD" = cyd28 ] || [ -n "$WANT" ]; }; then
+if [ "$VARIANT" != -ili9341 ] && [ -z "$SMALL$WIDE" ] && [ "$ONLY" = "inch panel" ] && { [ "$BOARD" = cyd28 ] || [ -n "$WANT" ]; }; then
   SAID="$("$PYTHON" -I -c '
 import sys, time, glob
 sys.path[:0] = glob.glob(sys.argv[2] + "/*.whl")  # the pyserial that comes with this
@@ -78,13 +80,14 @@ elif b"HELLO:" in buf:
 ' "$PORT" tools/vendor 2>/dev/null || true)"
   if [ -n "$WANT" ] && [ -z "$SAID" ]; then
     echo "$WANT does not answer as a touch panel. Close LightUsher if it is open and try again. If it really is a panel (a new board, or"
-    echo "the wrong program on it), name it: --2.4, --2.8 or --4."
+    echo "the wrong program on it), name it: --2.4, --2.8, --4 or --4-32e."
     exit 1
   fi
   case "$SAID" in
     cyd24) BOARD=cyd24; echo "The panel says it is a 2.4-inch board." ;;
+    e32r40t) BOARD=e32r40t; echo "The panel says it is a 4-inch board with an ESP32-32E." ;;
     cyd28-ili9341) VARIANT="${VARIANT:--ili9341}"; echo "The panel says it is a 2.8-inch board with the other display chip." ;;
-    "?") echo "The panel answered but did not say which board it is. Run this again with --2.4 or --2.8."; exit 1 ;;
+    "?") echo "The panel answered but did not say which board it is. Run this again with --2.4, --2.8 or --4-32e."; exit 1 ;;
   esac
 fi
 NAME="$BOARD$VARIANT"

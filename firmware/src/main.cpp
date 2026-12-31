@@ -47,6 +47,9 @@
 
 #include <Preferences.h>
 #include <esp_system.h>
+#if defined(BOARD_E32R40T)
+#include <esp_heap_caps.h>
+#endif
 #include <esp_task_wdt.h>
 #include <mbedtls/md.h>
 #include <time.h>
@@ -87,7 +90,7 @@
 // (46: the tile @house, how bright the house lights are, with a sheet of levels; 45: a lit Panic says "Tap to
 // undo"; 44: Blackout and Panic breathe red while on; 43: "Find this panel" and
 // the 4" panel's sound-level bar; 42: the 2.8" panel dims in a dark room; 41: Wi-Fi signal and the next cue.)
-static const char *VERSION = "53";
+static const char *VERSION = "54";
 static const uint32_t LINK_LOST_MS = 4000, ACK_TIMEOUT_MS = 1500, SENT_MS = 700, FAILED_MS = 2500;
 
 static bool loopWatchdogArmed;
@@ -2018,6 +2021,17 @@ void setup() {
 }
 
 void loop() {
+#if defined(BOARD_E32R40T)
+  static uint32_t heapAt;
+  if (millis() - heapAt >= 10000) {
+    heapAt = millis();
+    const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    Serial.printf("#heap wifi=%d free=%u largest=%u minimum=%u\n",
+                  (int)WiFi.status(), (unsigned)heap_caps_get_free_size(caps),
+                  (unsigned)heap_caps_get_largest_free_block(caps),
+                  (unsigned)heap_caps_get_minimum_free_size(caps));
+  }
+#endif
   static uint32_t lastHello;
   static ui::Link shown = ui::Link::None;
   readSerial();

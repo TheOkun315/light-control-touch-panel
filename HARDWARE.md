@@ -1,6 +1,8 @@
-# The two boards
+# The boards
 
-Everything here is verified on these exact boards unless marked otherwise. Pins are in `firmware/include/board.h`.
+Pins are in `firmware/include/board.h`. The 2.8" and ES3C40P details below are verified on those exact boards unless marked
+otherwise. **The E32R40T section is UNTESTED: nothing in it has met a real board yet.** (The 2.4" ESP32-2432S024R is
+described in `board.h`.)
 
 | | 2.8" panel | 4" panel |
 |---|---|---|
@@ -13,7 +15,7 @@ Everything here is verified on these exact boards unless marked otherwise. Pins 
 | Flash speed | **115200 only**; faster fails | 921600 |
 | Program | `prebuilt/cyd28.bin` | `prebuilt/es3c40p.bin` |
 
-Both programs are complete images, written at address 0.
+Each program is a complete image, written at address 0.
 
 ## 2.8" (ESP32-2432S028R)
 - Display on HSPI: SCK 14, MOSI 13, MISO 12, CS 15, DC 2, no reset pin. Backlight 21. 40 MHz.
@@ -29,6 +31,24 @@ Both programs are complete images, written at address 0.
 - Speaker amplifier enable on 1 (on when low). Kept **off**, so this panel can never make a sound.
 - RGB light on 42 (kept off). The SD slot, microphone and battery input are not used.
 - Arduino settings that matter: `qio_opi` memory, USB CDC on boot, USB mode 1.
+
+## 4" with an ESP32-32E (LCDwiki E32R40T, also sold as DORHEA), UNTESTED
+- Ordinary ESP32 (ESP32-32E), 4 MB flash, **no PSRAM**. CH340 USB chip, so the same port name and 115200 as the 2.8".
+  Program `prebuilt/e32r40t.bin`; `bash flash.sh --4-32e`. Maker's page: <https://www.lcdwiki.com/4.0inch_ESP32-32E_Display>.
+- Screen 480x320, ST7796 on HSPI: SCK 14, MOSI 13, MISO 12, CS 15, DC 2; its reset is wired to the ESP32's EN.
+  40 MHz. Backlight 27.
+- Colours follow the maker's start-up list (<https://www.lcdwiki.com/res/E32R40T/ST7796_Init.txt>): not inverted, blue
+  first. In `board.h`: `DISPLAY_INVERT 0`, `DISPLAY_SWAP_RED_BLUE 0`.
+- Touch: XPT2046, resistive, on the display's SPI lines, CS 33, IRQ 36. The edge values in `board.h` are worked out from
+  the maker's example, not measured.
+- RGB light: red 22, green and blue on 16 and 17 (on when low; kept off). Amplifier enable 4 (on when low; kept off).
+  SD card select 5 (not used). No light sensor and no ear.
+
+**First things to do on a real one**, over USB with LightUsher quit (`screen /dev/cu.usbserial-… 115200`):
+1. Send `TOUCHLOG:1` and tap all four corners; put the edge values into `TOUCH_LEFT/RIGHT/TOP/BOTTOM` in `board.h`.
+2. Look at the colours (a dark background, amber accents, red for Blackout); if they are wrong, change the two settings above.
+3. Read the `#heap` lines it prints every ten seconds, with Wi-Fi on: free memory, the largest free block and the lowest so
+   far. This board has no extra memory, so these say whether there is room to spare.
 
 ## Good to know
 - Opening or closing the serial port can restart a panel. It is back in about 2 seconds. That is normal.

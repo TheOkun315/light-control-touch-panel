@@ -1,5 +1,5 @@
 // Everything that is drawn, for both screen sizes. Draws into any LovyanGFX target, so preview/ renders the same code
-// on a Mac. Each piece is drawn off screen and pushed whole, so nothing flickers.
+// on a Mac. Each piece is drawn off screen, so nothing flickers.
 #pragma once
 #include <LovyanGFX.hpp>
 #include <algorithm>
@@ -103,25 +103,53 @@ static int luminance(uint32_t c) { return (((c >> 16) & 255) * 30 + ((c >> 8) & 
 
 static uint16_t rgb(uint32_t c) { return lgfx::color565(c >> 16, c >> 8, c); }
 
-// Every off-screen buffer (a button, the top bar, the menu, the clock...) goes in the board's extra memory (PSRAM) when it
-// has some, like the 4" panel: the chip's own memory is small, and Wi-Fi, the settings page and a few new button sets in
-// a row can leave it too broken up for a buffer, which used to leave the buttons black after unlocking (21 Dec,
-// version 30). The 2.8" has no extra memory and keeps the chip's own.
-static void offscreen(lgfx::LGFX_Sprite &g) {
-  g.setColorDepth(16);
-#if defined(BOARD_HAS_PSRAM)
-  g.setPsram(true);
+// Every piece of the screen (a button, the top bar, the menu, the clock...) is drawn off screen and pushed whole. The buffer goes in the board's
+// extra memory (PSRAM) when it has some. The others have only the chip's own, which Wi-Fi, the settings page and a few new button sets in a row leave
+// broken up: a buffer that could not be had used to leave the buttons black after unlocking (21 Dec, version 30). So there a large piece is drawn in
+// strips, one below the other, from a buffer that is as small as it has to be: the same picture, for the same painter only moves up.
+#ifndef STRIP_BYTES
+#if defined(BOARD_E32R40T)
+#define STRIP_BYTES 24576  // 480 pixels across, and no extra memory
+#else
+#define STRIP_BYTES 0x7fffffff  // all of it, while there is room
 #endif
+#endif
+template <class Paint>
+static void region(lgfx::LovyanGFX &screen, const Rect &r, Paint paint) {
+  if (r.w <= 0 || r.h <= 0) return;
+  lgfx::LGFX_Sprite strip(&screen);
+  strip.setColorDepth(16);
+#if defined(BOARD_HAS_PSRAM)
+  strip.setPsram(true);
+#endif
+  int rows = std::max(1, std::min<int>(r.h, STRIP_BYTES / (r.w * 2)));
+  while (rows && !strip.createSprite(r.w, rows)) rows /= 2;
+  int32_t cx, cy, cw, ch;
+  screen.getClipRect(&cx, &cy, &cw, &ch);
+  int left = std::max<int>(cx, r.x), top = std::max<int>(cy, r.y);
+  int right = std::min<int>(cx + cw, r.x + r.w), bottom = std::min<int>(cy + ch, r.y + r.h);
+  screen.setClipRect(left, top, std::max(0, right - left), std::max(0, bottom - top));
+  if (!rows) {  // not even one line: plainly, straight on the screen
+    screen.setTextSize(1);
+    paint(screen, r.x, r.y);
+    screen.setTextSize(1);
+  }
+  for (int y = 0; rows && y < r.h; y += rows) {
+    strip.setTextSize(1);
+    paint(strip, 0, -y);
+    strip.pushSprite(r.x, r.y + y);
+  }
+  screen.setClipRect(cx, cy, cw, ch);
 }
 
 // `behind`: the colour around the tile, which shows at its round corners.
-static void tile(lgfx::LovyanGFX &g, int w, int h, uint32_t fill, uint32_t edge, int border, uint32_t behind = BACK) {
+static void tile(lgfx::LovyanGFX &g, int ox, int oy, int w, int h, uint32_t fill, uint32_t edge, int border, uint32_t behind = BACK) {
   int r = big() ? 14 : 10;
-  g.fillScreen(rgb(behind));
-  g.fillSmoothRoundRect(0, 0, w, h, r, rgb(edge));
-  g.fillSmoothRoundRect(border, border, w - 2 * border, h - 2 * border, r - border, rgb(fill));
+  g.fillRect(ox, oy, w, h, rgb(behind));
+  g.fillSmoothRoundRect(ox, oy, w, h, r, rgb(edge));
+  g.fillSmoothRoundRect(ox + border, oy + border, w - 2 * border, h - 2 * border, r - border, rgb(fill));
   // A narrow highlight gives the face a little depth without another buffer or gradient pass.
-  g.drawFastHLine(r, border + 1, std::max(0, w - 2 * r), rgb(mix(fill, 0xFFFFFF, 12)));
+  g.drawFastHLine(ox + r, oy + border + 1, std::max(0, w - 2 * r), rgb(mix(fill, 0xFFFFFF, 12)));
 }
 
 static void glyph(lgfx::LovyanGFX &g, uint16_t code, int cx, int cy, uint32_t color, const lgfx::VLWfont &font = fIcons) {
@@ -184,59 +212,43 @@ static void label(lgfx::LovyanGFX &g, const std::string &s, int x, int cy, int w
 static void button(lgfx::LovyanGFX &screen, const Layout &all, int i, Look look, bool lit, int page = 0) {
   const Button &b = all.buttons[i];
   Rect r = buttonRect(i - page * pageSize(), pageCount(all.buttons.size(), page), pages(all.buttons.size()) > 1);
-  lgfx::LGFX_Sprite g(&screen);
-  offscreen(g);
-  if (!g.createSprite(r.w, r.h)) {
-    // No memory for the buffer: draw the button plainly, straight on the screen, rather than leave a black hole.
-    int rad = big() ? 14 : 10;
-    screen.fillSmoothRoundRect(r.x, r.y, r.w, r.h, rad, rgb(look == Look::Armed ? WARN : lit ? b.color : EDGE));
-    screen.fillSmoothRoundRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, rad - 2, rgb(lit ? mix(TILE, b.color, 25) : TILE));
-    screen.setFont(&fSmall);
-    screen.setTextDatum(middle_center);
-    screen.setTextColor(rgb(TEXT));
-    screen.drawString(fitted(screen, b.label, r.w - 12).c_str(), r.x + r.w / 2, r.y + r.h / 2 - (look == Look::Armed ? 10 : 0));
-    if (look == Look::Armed) {
-      screen.setTextColor(rgb(WARN));
-      screen.drawString(words::tr("Tap again"), r.x + r.w / 2, r.y + r.h / 2 + 12);
-    }
-    return;
-  }
+  region(screen, r, [&](lgfx::LovyanGFX &g, int ox, int oy) {
 
   uint32_t accent = b.color, ink = TEXT, iconInk = accent;
   uint16_t icon = b.icon;
   std::string text = b.label;
   if (look == Look::Failed) {
-    tile(g, r.w, r.h, mix(TILE, BAD, 16), BAD, 2);
+    tile(g, ox, oy, r.w, r.h, mix(TILE, BAD, 16), BAD, 2);
     ink = TEXT, iconInk = mix(BAD, 0xFFFFFF, 25), icon = ICON_WARNING, text = words::tr("Not sent");
   } else if (look == Look::Armed) {
-    tile(g, r.w, r.h, mix(TILE, WARN, 12), WARN, 2);
+    tile(g, ox, oy, r.w, r.h, mix(TILE, WARN, 12), WARN, 2);
     iconInk = WARN;
   } else if (look == Look::Pressed) {
-    tile(g, r.w, r.h, mix(TILE, accent, 50), accent, 2);
+    tile(g, ox, oy, r.w, r.h, mix(TILE, accent, 50), accent, 2);
     iconInk = ink = 0xFFFFFF;
   } else if (lit && (b.id == "@blackout" || b.id == "@panic")) {
     // Blackout and Panic breathe between a faint red and all red while they are on, to be seen across a room.
     ink = iconInk = 0xFFFFFF;
-    tile(g, r.w, r.h, mix(TILE, BAD, 18 + breath * 82 / 100), BAD, 2);
+    tile(g, ox, oy, r.w, r.h, mix(TILE, BAD, 18 + breath * 82 / 100), BAD, 2);
     text = words::tr("Tap to undo");  // Blackout ends; Panic fades the lights back to the look before it
   } else if (lit) {
     // Keep the label readable while the scene colour marks the active perimeter.
     ink = TEXT, iconInk = mix(accent, 0xFFFFFF, 35);
-    tile(g, r.w, r.h, mix(TILE, accent, 25), mix(accent, 0xFFFFFF, 25), 2);
+    tile(g, ox, oy, r.w, r.h, mix(TILE, accent, 25), mix(accent, 0xFFFFFF, 25), 2);
     if (b.toggle() || b.id == "@blackout") text = words::tr("Tap to undo");
   } else {
-    tile(g, r.w, r.h, TILE, EDGE, 1);
+    tile(g, ox, oy, r.w, r.h, TILE, EDGE, 1);
   }
   if (look == Look::Sent) icon = ICON_CHECK, iconInk = lit ? ink : GOOD;
   // The colours the scene puts on stage, along the bottom edge (from LightUsher, version 8).
   int stripH = b.hasStrip && look != Look::Failed ? 4 : 0;
   if (stripH) {
     int x = big() ? 12 : 8, w = r.w - 2 * x, y = r.h - stripH - (big() ? 6 : 5), total = 0;
-    g.fillSmoothRoundRect(x, y, w, stripH, stripH / 2, rgb(mix(BACK, 0, 30)));
+    g.fillSmoothRoundRect(ox + (x), oy + (y), w, stripH, stripH / 2, rgb(mix(BACK, 0, 30)));
     for (auto &part : b.strip) total += part.second;
     for (size_t k = 0, at = x; k < b.strip.size() && total > 0; k++) {
       int pw = k + 1 == b.strip.size() ? x + w - (int)at : std::max(3, w * b.strip[k].second / total);
-      g.fillRect(at, y, std::max(1, pw - 1), stripH, rgb(b.strip[k].first));
+      g.fillRect(ox + (at), oy + (y), std::max(1, pw - 1), stripH, rgb(b.strip[k].first));
       at += pw;
     }
   }
@@ -247,10 +259,9 @@ static void button(lgfx::LovyanGFX &screen, const Layout &all, int i, Look look,
       // The name and "Tap again" on two lines, where both fit whole.
       g.setTextDatum(middle_center);
       g.setTextColor(rgb(TEXT));
-      g.drawString(b.label.c_str(), r.w / 2, r.h / 2 - 10);
+      g.drawString(b.label.c_str(), ox + (r.w / 2), oy + (r.h / 2 - 10));
       g.setTextColor(rgb(WARN));
-      g.drawString(words::tr("Tap again"), r.w / 2, r.h / 2 + 12);
-      g.pushSprite(r.x, r.y);
+      g.drawString(words::tr("Tap again"), ox + (r.w / 2), oy + (r.h / 2 + 12));
       return;
     }
     // Smaller tiles: the button's own icon says which it is, and "Tap again" takes the label's place (wrapping if
@@ -262,11 +273,11 @@ static void button(lgfx::LovyanGFX &screen, const Layout &all, int i, Look look,
   std::string level;
   if (b.hasLevels() && b.level >= 0 && look != Look::Failed) level = std::to_string(b.level) + "%";
   auto mark = [&](int x, int y, const lgfx::VLWfont &icons, const lgfx::VLWfont &digits) {
-    if (level.empty() || look == Look::Sent) return glyph(g, icon, x, y, iconInk, icons);
+    if (level.empty() || look == Look::Sent) return glyph(g, icon, ox + (x), oy + (y), iconInk, icons);
     g.setFont(&digits);
     g.setTextDatum(middle_center);
     g.setTextColor(rgb(iconInk));
-    g.drawString(level.c_str(), x, y);
+    g.drawString(level.c_str(), ox + (x), oy + (y));
   };
   const lgfx::VLWfont *font = labelFont(g, all, page);
   int h = r.h - (stripH ? stripH + (big() ? 6 : 4) : 0);  // the height above the strip
@@ -274,7 +285,7 @@ static void button(lgfx::LovyanGFX &screen, const Layout &all, int i, Look look,
     mark(r.w / 2, stripH ? 14 : 17, fIcons, fTitle);
     g.setFont(font);
     g.setTextDatum(middle_center);
-    label(g, text, r.w / 2, icon ? (stripH ? 38 : 46) : h / 2, labelWidth(r), ink, 7);
+    label(g, text, ox + (r.w / 2), oy + (icon ? (stripH ? 38 : 46) : h / 2), labelWidth(r), ink, 7);
   } else if (tall(r)) {
     // Allow for two label lines and the colour strip before using the 48-pixel icons.
     // The 4" portrait grid has 101-pixel tiles: the large icons collide with its labels.
@@ -282,20 +293,20 @@ static void button(lgfx::LovyanGFX &screen, const Layout &all, int i, Look look,
     mark(r.w / 2, h * (roomy ? 34 : 27) / 100, big() && !roomy ? fIconsSmall : fIcons, fLabel);
     g.setFont(font);
     g.setTextDatum(middle_center);
-    label(g, text, r.w / 2, icon ? h * (roomy ? 78 : 72) / 100 : h / 2, labelWidth(r), ink);
+    label(g, text, ox + (r.w / 2), oy + (icon ? h * (roomy ? 78 : 72) / 100 : h / 2), labelWidth(r), ink);
   } else {
     int box = iconBox(r);
-    if (box) glyph(g, icon, 6 + box / 2, h / 2 + (stripH ? 2 : 0), iconInk);
-    else g.fillSmoothRoundRect(5, h / 4, 3, h / 2, 1, rgb(iconInk));  // no room for the icon: its color as a bar
+    if (box) glyph(g, icon, ox + (6 + box / 2), oy + (h / 2 + (stripH ? 2 : 0)), iconInk);
+    else g.fillSmoothRoundRect(ox + (5), oy + (h / 4), 3, h / 2, 1, rgb(iconInk));  // no room for the icon: its color as a bar
     g.setFont(font);
     if (!level.empty() && box) {  // no room for the icon, none for the number: the strip shows it
       if (g.textWidth((text + " 100%").c_str()) > labelWidth(r)) g.setFont(&fSmall);
       text += " " + level;
     }
     g.setTextDatum(box ? middle_left : middle_center);
-    label(g, text, box ? box + 8 : r.w / 2 + 4, h / 2 + (stripH ? 2 : 0), labelWidth(r), ink);
+    label(g, text, ox + (box ? box + 8 : r.w / 2 + 4), oy + (h / 2 + (stripH ? 2 : 0)), labelWidth(r), ink);
   }
-  g.pushSprite(r.x, r.y);
+  });
 }
 
 // The sound-level bar in the top bar while the 4" panel's microphone is Follow's ear: EAR_STEPS small
@@ -330,45 +341,43 @@ static void earSegments(lgfx::LovyanGFX &g, int x, int y) {
 // `title`: what the left of the bar says in place of the show's name (the next cue on a panel with GO), if not empty.
 static void header(lgfx::LovyanGFX &screen, const Layout &all, Link link, const std::string &alert,
                    const std::string &title = "") {
-  lgfx::LGFX_Sprite g(&screen);
-  offscreen(g);
   int h = headerH() - 2, cy = h / 2, pad = big() ? 14 : 10;
-  if (!g.createSprite(W, h)) return;
-  g.fillScreen(rgb(BACK));
+  region(screen, {0, 0, W, h}, [&](lgfx::LovyanGFX &g, int ox, int oy) {
+  g.fillRect(ox + (0), oy + (0), W, h, rgb(BACK));
   g.setFont(&fTitle);
   if (!alert.empty()) {
-    g.fillSmoothRoundRect(gap(), 3, W - 2 * gap(), h - 6, 8, rgb(mix(BACK, BAD, 62)));
+    g.fillSmoothRoundRect(ox + (gap()), oy + (3), W - 2 * gap(), h - 6, 8, rgb(mix(BACK, BAD, 62)));
     g.setTextColor(0xFFFFFFU);
     g.setTextDatum(middle_center);
-    g.drawString(fitted(g, alert, W - 4 * gap()).c_str(), W / 2, cy);
+    g.drawString(fitted(g, alert, W - 4 * gap()).c_str(), ox + (W / 2), oy + (cy));
   } else {
     const char *text = linkText(link);
     uint32_t dot = link == Link::Ready ? GOOD : link == Link::Wifi || link == Link::Hub ? INFO : link == Link::NotListening ? WARN : BAD;
     g.setTextColor(rgb(MUTED));
     g.setTextDatum(middle_right);
-    g.drawString(text, W - pad, cy);
+    g.drawString(text, ox + (W - pad), oy + (cy));
     int tw = g.textWidth(text);
-    g.fillSmoothCircle(W - pad - tw - (big() ? 14 : 11), cy, big() ? 4 : 3, rgb(dot));
+    g.fillSmoothCircle(ox + (W - pad - tw - (big() ? 14 : 11)), oy + (cy), big() ? 4 : 3, rgb(dot));
     int meter = earLevel >= 0 ? earW() + (big() ? 12 : 10) : 0;
-    if (earLevel >= 0) earSegments(g, earX(g, link), cy - earH() / 2);
+    if (earLevel >= 0) earSegments(g, ox + (earX(g, link)), oy + (cy - earH() / 2));
     g.setTextColor(rgb(TEXT));
     g.setTextDatum(middle_left);
-    g.drawString(fitted(g, title.empty() ? all.title : title, W - tw - 3 * pad - 20 - meter).c_str(), pad, cy);
+    g.drawString(fitted(g, title.empty() ? all.title : title, W - tw - 3 * pad - 20 - meter).c_str(), ox + (pad), oy + (cy));
   }
-  g.pushSprite(0, 0);
+
+  });
 }
 
 // Only the meter, at `earLevel`, over the bar header() last drew (no alert, same `link`).
 static void earMeter(lgfx::LovyanGFX &screen, Link link) {
   if (earLevel < 0) return;
-  lgfx::LGFX_Sprite g(&screen);
-  offscreen(g);
-  if (!g.createSprite(earW(), earH())) return;
-  g.setFont(&fTitle);
-  int x = earX(g, link);
-  g.fillScreen(rgb(BACK));
-  earSegments(g, 0, 0);
-  g.pushSprite(x, (headerH() - 2) / 2 - earH() / 2);
+  screen.setFont(&fTitle);
+  int x = earX(screen, link);
+  region(screen, {x, (headerH() - 2) / 2 - earH() / 2, earW(), earH()}, [&](lgfx::LovyanGFX &g, int ox, int oy) {
+  g.fillRect(ox + (0), oy + (0), earW(), earH(), rgb(BACK));
+  earSegments(g, ox + (0), oy + (0));
+
+  });
 }
 
 static void screen(lgfx::LovyanGFX &g, const Layout &all, Link link, const std::string &alert, const Look *looks,
@@ -462,16 +471,16 @@ static void choice(lgfx::LovyanGFX &screen, const Rect &r, const std::string &te
     if (screen.textWidth(text.c_str()) > r.w - 12) screen.setFont(font = big() ? &fSmall : &fTiny);
     if (screen.textWidth(text.c_str()) > r.w - 12) font = &fTiny;
   }
-  lgfx::LGFX_Sprite g(&screen);
-  offscreen(g);
-  if (!g.createSprite(r.w, r.h)) return;
-  if (on) tile(g, r.w, r.h, mix(TILE, WARN, 16), WARN, 2, behind);
-  else tile(g, r.w, r.h, TILE, EDGE, 1, behind);
+
+  region(screen, r, [&](lgfx::LovyanGFX &g, int ox, int oy) {
+  if (on) tile(g, ox, oy, r.w, r.h, mix(TILE, WARN, 16), WARN, 2, behind);
+  else tile(g, ox, oy, r.w, r.h, TILE, EDGE, 1, behind);
   g.setFont(font);
   g.setTextDatum(middle_center);
   g.setTextColor(rgb(on ? WARN : TEXT));
-  g.drawString(fitted(g, text, r.w - 12).c_str(), r.w / 2, r.h / 2);
-  g.pushSprite(r.x, r.y);
+  g.drawString(fitted(g, text, r.w - 12).c_str(), ox + (r.w / 2), oy + (r.h / 2));
+
+  });
 }
 
 static void infoLines(lgfx::LovyanGFX &g, const Info &info, int x, int y, int width) {
@@ -643,26 +652,25 @@ static void key(lgfx::LovyanGFX &g, int s, bool down) {
 
 // The band under the title: a dot for each digit typed, or `note` (a wrong PIN, a wait) in red.
 static void pinDots(lgfx::LovyanGFX &screen, int typed, const std::string &note) {
-  lgfx::LGFX_Sprite g(&screen);
-  offscreen(g);
   int h = dotsH() - 4;
-  if (!g.createSprite(W, h)) return;
-  g.fillScreen(rgb(BACK));
+  region(screen, {0, headerH(), W, h}, [&](lgfx::LovyanGFX &g, int ox, int oy) {
+  g.fillRect(ox + (0), oy + (0), W, h, rgb(BACK));
   int cy = h / 2;
   if (!note.empty()) {
     g.setFont(&fSmall);
     g.setTextDatum(middle_center);
     g.setTextColor(rgb(BAD));
-    g.drawString(fitted(g, note, W - 2 * pad()).c_str(), W / 2, cy);
+    g.drawString(fitted(g, note, W - 2 * pad()).c_str(), ox + (W / 2), oy + (cy));
   } else {
     int r = big() ? 7 : 5, step = r * 4, shown = std::max(4, typed);
     for (int i = 0; i < shown; i++) {
       int cx = W / 2 - (shown - 1) * step / 2 + i * step;
-      if (i < typed) g.fillSmoothCircle(cx, cy, r, rgb(TEXT));
-      else g.drawCircle(cx, cy, r, rgb(MUTED));
+      if (i < typed) g.fillSmoothCircle(ox + (cx), oy + (cy), r, rgb(TEXT));
+      else g.drawCircle(ox + (cx), oy + (cy), r, rgb(MUTED));
     }
   }
-  g.pushSprite(0, headerH());
+
+  });
 }
 
 // `typed`: how many digits so far. `note` (a wrong PIN, a wait) shows in red instead of the dots.
@@ -679,18 +687,17 @@ static void pinPad(lgfx::LovyanGFX &g, const std::string &title, int typed, cons
 
 // What is typed of the Mac's address, with a line where the next digit goes.
 static void addressTyped(lgfx::LovyanGFX &screen, const std::string &typed) {
-  lgfx::LGFX_Sprite g(&screen);
-  offscreen(g);
   int h = dotsH() - 4;
-  if (!g.createSprite(W, h)) return;
-  g.fillScreen(rgb(BACK));
+  region(screen, {0, headerH(), W, h}, [&](lgfx::LovyanGFX &g, int ox, int oy) {
+  g.fillRect(ox + (0), oy + (0), W, h, rgb(BACK));
   g.setFont(&fLabel);
   g.setTextDatum(middle_center);
   g.setTextColor(rgb(okKey ? WARN : TEXT));
-  g.drawString(typed.c_str(), W / 2, h / 2);
+  g.drawString(typed.c_str(), ox + (W / 2), oy + (h / 2));
   int end = W / 2 + g.textWidth(typed.c_str()) / 2 + 3;
-  g.fillRect(end, h / 2 - (big() ? 12 : 9), 2, big() ? 24 : 18, rgb(INFO));
-  g.pushSprite(0, headerH());
+  g.fillRect(ox + (end), oy + (h / 2 - (big() ? 12 : 9)), 2, big() ? 24 : 18, rgb(INFO));
+
+  });
 }
 
 // The Mac's address, typed by hand (version 49).
@@ -790,24 +797,14 @@ static void clock(lgfx::LovyanGFX &screen, const std::string &time, const std::s
   int bandH = big() ? 108 : 76, top = H / 2 - bandH / 2 - (big() ? 25 : 18);
   // The time, off screen first so it never flickers; straight onto the screen if there is no memory for that.
   const char *big_text = time.empty() ? title.c_str() : time.c_str();
-  lgfx::LGFX_Sprite g(&screen);
-  offscreen(g);
-  if (g.createSprite(W, bandH)) {
-    g.fillScreen(rgb(BACK));
-    g.setFont(&lgfx::fonts::FreeSans24pt7b);
-    g.setTextSize(big() ? 1.8f : 1.25f);
-    g.setTextDatum(middle_center);
-    g.setTextColor(rgb(mix(TEXT, BACK, 28)));
-    g.drawString(big_text, W / 2, bandH / 2);
-    g.pushSprite(0, top);
-  } else {
-    screen.setFont(&lgfx::fonts::FreeSans24pt7b);
-    screen.setTextSize(big() ? 1.8f : 1.25f);
-    screen.setTextDatum(middle_center);
-    screen.setTextColor(rgb(mix(TEXT, BACK, 28)), rgb(BACK));
-    screen.drawString(big_text, W / 2, top + bandH / 2);
-    screen.setTextSize(1);
-  }
+  region(screen, {0, top, W, bandH}, [&](lgfx::LovyanGFX &g, int ox, int oy) {
+  g.fillRect(ox + (0), oy + (0), W, bandH, rgb(BACK));
+  g.setFont(&lgfx::fonts::FreeSans24pt7b);
+  g.setTextSize(big() ? 1.8f : 1.25f);
+  g.setTextDatum(middle_center);
+  g.setTextColor(rgb(mix(TEXT, BACK, 28)));
+  g.drawString(big_text, ox + (W / 2), oy + (bandH / 2));
+  });
   screen.setFont(&fSmall);
   screen.setTextDatum(top_center);
   screen.setTextColor(rgb(MUTED));
