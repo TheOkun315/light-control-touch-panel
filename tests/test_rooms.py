@@ -6,6 +6,7 @@ import os, socket, subprocess, sys, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../hub/firmware/host"))
+os.environ["HUB_PORT"] = "7703"  # where a panel looks for it
 import test_hub
 from test_hub import KEY, Lines, proof
 
